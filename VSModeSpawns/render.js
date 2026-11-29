@@ -98,8 +98,7 @@ function makeThreeJSWindow() {
     if (!firstFrameRendered) {
       firstFrameRendered = true;
       makeAllShapesFromScratch();
-      // refresh all displayed data so that the "goto" button can appear
-      DisplayAllSpawnDataFromScratch();
+      document.getElementById("ThreeJSRenderedCheckMark").checked = true;
     }
 
     requestAnimationFrame(animate);

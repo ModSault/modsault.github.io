@@ -114,10 +114,10 @@ function addNewSpawn(index, param1 = 0, param2 = 0, param3 = 0, param4 = 0, para
 
 function initializeSpawnData(addSpawns = true) {
   AllSpawnData = [];
-  let allNames = ["On-foot Spawns", "Player as Arwing/Wolfen Spawns", "Player as Landmaster Spawns",
-                  "Vehicle Spawn Limit", "Vehicle Spawns", "On-foot Weapon Spawn Limit",
-                  "On-foot Weapon Spawns", "On-foot PowerUp Spawn Limit", "On-foot PowerUp Spawns",
-                  "Vehicle PowerUp Spawn Limit", "Vehicle PowerUp Spawns", "Crown Spawns"]
+  let allNames = ["Player - Pilot Spawns", "Player - Arwing/Wolfen Spawns", "Player - Landmaster Spawns",
+                  "Vehicle - Spawn Limit", "Vehicle - Spawns", "Pilot - Weapon Spawn Limit",
+                  "Pilot - Weapon Spawns", "Pilot - PowerUp Spawn Limit", "Pilot - PowerUp Spawns",
+                  "Vehicle - PowerUp Spawn Limit", "Vehicle - PowerUp Spawns", "Crown - Spawns"]
   let allTypes = ["Player Spawn", "Player Spawn", "Player Spawn",
                   "Spawn Limit", "Vehicle Spawn", "Spawn Limit",
                   "Weapon Spawn", "Spawn Limit", "Weapon Spawn",
@@ -148,13 +148,18 @@ function initializeSpawnData(addSpawns = true) {
 function addCustom16BytesToSpawnData(addSpawns = true) {
   let customNumber = AllSpawnData.length - 11;
   AllSpawnData.push({
-    name: "Custom Generic Spawn " + customNumber,
+    name: "User Custom - Spawn " + customNumber,
     custom_spawn: true,
     byte_length: 16,
     type: "Custom 16 bytes",
     spawns: []
   });
   if (addSpawns) addNewSpawn_defaults(AllSpawnData.length - 1);
+}
+
+function getHeaderNameOfSpawn(index) {
+  const curData = AllSpawnData[index];
+  return `${curData.name} (${curData.spawns.length})`;
 }
 
 /* ------------ Helper Functions to make certain html elements ------------ */
@@ -225,10 +230,12 @@ function makeFixedNumInput(value, min, max, step, index_SpawnType, index_SpawnNu
 }
 function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNumber, totalNumSpawns) {
   let divForOtherBox = document.createElement("div");
+  divForOtherBox.classList.add("OtherBoxDiv");
 
   if (haveUpArrow) {
     let upArrow = document.createElement("button");
-    upArrow.className = "arrow-up";
+    upArrow.innerHTML += arrowDownwardSVG;
+    upArrow.classList.add("rotate180");
     upArrow.onclick = function() {
       this.blur();
       let temp = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
@@ -241,7 +248,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
 
   if (haveDownArrow) {
     let downArrow = document.createElement("button");
-    downArrow.className = "arrow-down";
+    downArrow.innerHTML += arrowDownwardSVG;
     downArrow.onclick = function() {
       this.blur();
       let temp = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
@@ -262,7 +269,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
   }
 
   let xMark = document.createElement("button");
-  xMark.className = "red-x";
+  xMark.innerHTML += XSVG;
   if (totalNumSpawns == 1) xMark.className += " AdvancedOnly"
   xMark.onclick = function() {
     this.blur();
@@ -271,294 +278,48 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
   }
   divForOtherBox.appendChild(xMark);
 
-  try {
-    if (document.getElementById("UnloadedThreeJSButton") == null && !([3,5,7,9]).includes(index_SpawnType)) {
-      let goToButton = document.createElement("button");
-      goToButton.innerText = "goto";
-      goToButton.onclick = function() {
-        this.blur();
-        newYaw = -1;
-        if (([0,1,2,4]).includes(index_SpawnType)) {
-          newYaw = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].angle;
-        }
-        setCamera(AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].x_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].y_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].z_pos, newYaw);
+  if (!([3,5,7,9]).includes(index_SpawnType)) {
+    let goToButton = document.createElement("button");
+    goToButton.innerText = "Look At";
+    goToButton.classList.add("ThreeJSOnly");
+    goToButton.onclick = function() {
+      this.blur();
+      newYaw = -1;
+      if (([0,1,2,4]).includes(index_SpawnType)) {
+        newYaw = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].angle;
       }
-      divForOtherBox.appendChild(goToButton);
+      setCamera(AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].x_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].y_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].z_pos, newYaw);
     }
-  } catch (error) {
-    console.error("Error: " + error);
+    divForOtherBox.appendChild(goToButton);
   }
-
 
   return divForOtherBox;
 }
+function makeSelectVehicleIDs(index, spawnID) {
+  const allKnownIDs = ["Arwing/Wolfen", "Wolfen", "Landmaster", "Arwing/Wolfen/Landmaster"];
+  const allKnownValues = [1, 2, 3, 6];
 
-/* ------------ Display Info from AllSpawnData ------------ */
-
-function WipeDisplayedSpawnData() {
-  let spawnData = document.getElementById("SpawnInfoBox");
-  spawnData.replaceChildren();
-}
-function AddButtonsAtTop() {
-  let masterDiv = document.createElement("div");
-  masterDiv.className = "collapseExpandButtons";
-
-  let buttonReset = document.createElement("button");
-  buttonReset.innerText = "Reset All Spawns";
-  buttonReset.onclick = function() {
-    let response = confirm("Reset all spawns?");
-    if (!response) { return; }
-    initializeSpawnData();
-    DisplayAllSpawnDataFromScratch();
-    updateGeckoCodes();
-    wasFileChanged = false;
-  };
-  masterDiv.appendChild(buttonReset);
-
-
-  let buttonCollapse = document.createElement("button");
-  buttonCollapse.innerText = "Collapse All";
-  buttonCollapse.onclick = function() {
-    let details = document.querySelectorAll("#SpawnInfoBox details");
-    for (let i = 0; i < details.length; i++) {
-      details[i].open = false;
-    }
-  };
-  masterDiv.appendChild(buttonCollapse);
-
-  let buttonExpand = document.createElement("button");
-  buttonExpand.innerText = "Expand All";
-  buttonExpand.onclick = function() {
-    let details = document.querySelectorAll("#SpawnInfoBox details");
-    for (let i = 0; i < details.length; i++) {
-      details[i].open = true;
-    }
-  };
-  masterDiv.appendChild(buttonExpand);
-
-  document.getElementById("SpawnInfoBox").appendChild(masterDiv);
-}
-function DisplaySpawnDataFromScratch(index) {
-  let spawnType = AllSpawnData[index].type;
-  let classNameToUse = "";
-  let row1Text = [];
-  let row1AdvancedMode = [];
-  switch (spawnType) {
-    case "Player Spawn":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_PlayerSpawnType";
-      row1Text = ["#", "X pos", "Y pos", "Z pos", "Unused 2 Bytes", "Angle", "Other"];
-      row1AdvancedMode = [false, false, false, false, true, false, false];
-      break;
-    case "Vehicle Spawn":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_VehicleSpawnType";
-      row1Text = ["#", "X pos", "Y pos", "Z pos", "Angle", "ID", "Other"];
-      row1AdvancedMode = [false, false, false, false, false, false, false];
-      break;
-    case "Weapon Spawn":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_WeaponSpawnType";
-      row1Text = ["#", "X pos", "Y pos", "Z pos", "ID", "Other"];
-      row1AdvancedMode = [false, false, false, false, false, false];
-      break;
-    case "Crown Spawn":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_CrownSpawnType";
-      row1Text = ["#", "X pos", "Y pos", "Z pos", "Unused 4 Bytes", "Other"];
-      row1AdvancedMode = [false, false, false, false, true, false];
-      break;
-    case "Spawn Limit":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_SpawnLimitType";
-      row1Text = ["#", "Maximum Amount of Spawns", "Other"];
-      row1AdvancedMode = [false, false, true];
-      break;
-    case "Custom 16 bytes":
-      classNameToUse = "gridOfSpawnInfoGeneric grid_Custom16Type";
-      row1Text = ["#", "X pos", "Y pos", "Z pos", "Byte 13", "Byte 14", "Byte 15", "Byte 16", "Other"];
-      row1AdvancedMode = [false, false, false, false, false, false, false, false, false];
-      break;
-    default:
-      console.error("Unknown spawn type:", spawnType);
+  const select = document.createElement("select");
+  select.name = "Vehicle_ID_Select";
+  for (let j = 0; j < allKnownIDs.length; j++) {
+    let option = document.createElement("option");
+    option.value = allKnownValues[j];
+    option.text = allKnownIDs[j];
+    select.appendChild(option);
   }
-  if (row1Text.length != row1AdvancedMode.length) {
-    console.error("Row 1 text and advanced mode arrays are not the same length! Spawn type: " + spawnType);
-    return;
-  }
-
-  let details = document.createElement("details");
-
-  let summary = document.createElement("summary");
-  if (!AllSpawnData[index].custom_spawn) {
-    summary.className = "SpawnSummaryTitle";
-    summary.innerText = AllSpawnData[index].name + " (" + (AllSpawnData[index].spawns.length) + ")";
-    
-  } else {
-    let containerDiv = document.createElement("div");
-
-    summary.className = "SpawnSummaryTitle";
-    summary.innerText = AllSpawnData[index].name + " (" + (AllSpawnData[index].spawns.length) + ")";
-    containerDiv.appendChild(details);
-
-    let button = document.createElement("button");
-    button.className = "red-x CustomSpawnRedX";
-    button.onclick = function() {
-      AllSpawnData.splice(index,1);
-      DisplayAllSpawnDataFromScratch();
-    };
-    containerDiv.appendChild(button);
-
-    document.getElementById("SpawnInfoBox").appendChild(containerDiv);
-  }
-  details.appendChild(summary);
-
-  let pWarning = document.createElement("p");
-  if (AllSpawnData[index].name == "Vehicle Spawns") {
-    pWarning.textContent = "Vehicles won't spawn within 10 or so units from each other even when below the spawn limit.";
-  }
-  if (spawnType == "Spawn Limit") {
-    pWarning.textContent = "Values above 127 have inconsistent behavior depending on the map";
-    pWarning.appendChild(document.createElement("br"));
-    pWarning.appendChild(document.createTextNode("(due to this value being read as an unsigned value sometimes and signed other times)"));
-  }
-  if (spawnType == "Weapon Spawn") {
-    pWarning.textContent = "Items/PowerUps for the Pilot will spawn on the closest floor";
-    pWarning.appendChild(document.createElement("br"));
-
-    const pWarning_span = document.createElement("span");
-    pWarning_span.className = "AdvancedOnly";
-    pWarning_span.textContent = "Spawn Limit is ignored when mixing items not suited for this section (i.e. powerup in weapon)";
-    pWarning.appendChild(pWarning_span);
-  }
-  if (spawnType == "Crown Spawn") {
-    pWarning.textContent = "This will spawn on the closest floor regardless of position";
-  }
-  if (spawnType == "Custom 16 bytes") {
-    pWarning.textContent = "This is a spawn that has no effect on the game";
-    pWarning.appendChild(document.createElement("br"));
-    pWarning.appendChild(document.createTextNode("This only exists in case someone wants a new category for their own mod"));
-  }
-  details.appendChild(pWarning);
-  
-  let gridInfoDiv = document.createElement("div");
-  details.appendChild(gridInfoDiv);
-
-  let gridDiv = document.createElement("div");
-  gridDiv.className = classNameToUse;
-  gridInfoDiv.appendChild(gridDiv);
-  for (let i = 0; i < row1Text.length; i++) {
-    gridDiv.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
-  }
-
-  let addNewRowButton = document.createElement("button");
-  addNewRowButton.className = "addNewRow";
-  if (spawnType.toLowerCase().indexOf("limit") != -1) {
-    addNewRowButton.className += " AdvancedOnly";
-  }
-  addNewRowButton.onclick = function() {
+  select.onchange = function() {
     this.blur();
-    addNewSpawn_defaults(index);
+    let selectedValue = parseInt(select.value);
+    AllSpawnData[index].spawns[spawnID].id = selectedValue;
     refreshSpawnData(index);
   }
-  gridInfoDiv.appendChild(addNewRowButton);
+  select.value = AllSpawnData[index].spawns[spawnID].id;
 
-  if (!AllSpawnData[index].custom_spawn) {
-    document.getElementById("SpawnInfoBox").appendChild(details);
-  }
+  return select;
 }
-function refreshSpawnData(index, recalculate = true) {
-  const RelevantSummaryElement = document.getElementsByClassName("SpawnSummaryTitle")[index];
-  RelevantSummaryElement.textContent = AllSpawnData[index].name + " (" + AllSpawnData[index].spawns.length + ")"
-
-  let spawnType = AllSpawnData[index].type;
-  switch (spawnType) {
-    case "Player Spawn":
-      refreshSpawnData_PlayerSpawn(index);
-      break;
-    case "Vehicle Spawn":
-      refreshSpawnData_VehicleSpawn(index);
-      break;
-    case "Weapon Spawn":
-      refreshSpawnData_WeaponSpawn(index);
-      break;
-    case "Crown Spawn":
-      refreshSpawnData_CrownSpawn(index);
-      break;
-    case "Spawn Limit":
-      refreshSpawnData_SpawnLimit(index);
-      break;
-    case "Custom 16 bytes":
-      refreshSpawnData_Custom16Type(index);
-      break;
-    default:
-      console.error("Unknown spawn type:", spawnType);
-  }
-
-  if (recalculate) {
-    recalculateFileContents();
-    if (document.getElementById("UnloadedThreeJSButton") == null) makeAllShapesFromScratch();
-  }
-  wasFileChanged = true;
-}
-function refreshSpawnData_CrownSpawn(index) {
-  if (AllSpawnData[index].type != "Crown Spawn") {
-    console.error("Tried to refresh crown spawn data, but type is not crown spawn! Type: " + AllSpawnData[index].type);
-    return;
-  }
-
-  const numColumns = 6;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
-
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
-  }
-
-  // add new elements for each spawn
-  for (let i = 0; i < spawnData.length; i++) {
-    // row number
-    gridDiv.appendChild(makePTagOfText(i+1, false));
-
-    // x y and z pos manipulation
-    gridDiv.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
-
-    // unused 4 bytes
-    let divForUnused4Bytes = document.createElement("div");
-    divForUnused4Bytes.className = "AdvancedOnly";
-    divForUnused4Bytes.appendChild(makeFixedNumInput(spawnData[i].unused_4_bytes, -2147483648, 4294967295, 1, index, i, "unused_4_bytes"));
-    gridDiv.appendChild(divForUnused4Bytes);
-
-    // Other Box
-    gridDiv.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
-  }
-}
-function refreshSpawnData_WeaponSpawn(index) {
-  if (AllSpawnData[index].type != "Weapon Spawn") {
-    console.error("Tried to refresh weapon spawn data, but type is not weapon spawn! Type: " + AllSpawnData[index].type);
-    return;
-  }
-
-  const numColumns = 6;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
-
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
-  }
-
-  // add new elements for each spawn
-  for (let i = 0; i < spawnData.length; i++) {
-    // row number
-    gridDiv.appendChild(makePTagOfText(i+1, false));
-
-    // x y and z pos manipulation
-    gridDiv.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
-
-    // ID
-    let divForID = document.createElement("div");
-    let allKnownIDs = ["Homing Launcher", "Grenade", "Sensor Bomb", "Sniper", "Machine Gun", // index: 0 - 4
+function makeSelectWeaponIDs(index, spawnID) {
+  const spawnData = AllSpawnData[index].spawns[spawnID];
+  const allKnownIDs = ["Homing Launcher", "Grenade", "Sensor Bomb", "Sniper", "Machine Gun", // index: 0 - 4
                       "Missile-Launcher", "Predator Rocket", "Gatling Gun", "Demon Sniper", "Fireburst Pod", // index: 5 - 9
                       "Reversal Weapon", "Booster Pack", "Barrier", "Stealth Suit", "Green Health pack", // index: 10 - 14
                       "Silver Health pack", "Gold Health pack", "Instant Dual Hyper Lasers", "Smart Bombs", "Cluster Bombs", // index: 15 - 19
@@ -568,287 +329,542 @@ function refreshSpawnData_WeaponSpawn(index) {
                       "Random Weapon 2 (Gatling Gun, Demon Sniper, Fireburst Pod, Reversal Weapon, Predator Rocket)", // index: 30
                       "Random PowerUp (Booster Pack, All Health Packs, Barrier, Stealth Suit)", // index: 31
                       "Random Vehicle PowerUp (Instant Dual Hyper Lasers, both bombs, both rings, and silver star)"]; // index: 32
-    const expectedOnFootWeapon = (index == 6);
-    const expectedOnFootPowerUp = (index == 8);
-    const expectedVehiclePowerUp = (index == 10);
-    
-    let select = document.createElement("select");
-    select.name = "Item_ID_Select";
-    for (let j = 0; j < allKnownIDs.length; j++) {
-      const isUnfinished = (allKnownIDs.indexOf("???") != -1 || j == 28);
-      const isWeapon = (j <= 10 || j == 29 || j == 30);
-      const isOnFootPowerUp = ((j >= 11 & j <= 16) || j == 31);
-      const isVehiclePowerUp = ((j >= 17 & j <= 22) || j == 32);
+  const expectedOnFootWeapon = (index == 6);
+  const expectedOnFootPowerUp = (index == 8);
+  const expectedVehiclePowerUp = (index == 10);
+  
+  const select = document.createElement("select");
+  select.name = "Item_ID_Select";
+  for (let j = 0; j < allKnownIDs.length; j++) {
+    const isUnfinished = (allKnownIDs.indexOf("???") != -1 || j == 28);
+    const isWeapon = (j <= 10 || j == 29 || j == 30);
+    const isOnFootPowerUp = ((j >= 11 & j <= 16) || j == 31);
+    const isVehiclePowerUp = ((j >= 17 & j <= 22) || j == 32);
 
-      let option = document.createElement("option");
-      option.value = j;
-      option.text = allKnownIDs[j];
-      if (isUnfinished || (expectedOnFootWeapon && !isWeapon) || (expectedOnFootPowerUp && !isOnFootPowerUp) || (expectedVehiclePowerUp && !isVehiclePowerUp)) {
-        option.className = "AdvancedOnly";
-      }
-      if (spawnData[i].id == j) {
-        option.selected = true;
-      }
-      select.appendChild(option);
+    const option = document.createElement("option");
+    option.value = j;
+    option.text = allKnownIDs[j];
+    if (isUnfinished || (expectedOnFootWeapon && !isWeapon) || (expectedOnFootPowerUp && !isOnFootPowerUp) || (expectedVehiclePowerUp && !isVehiclePowerUp)) {
+      option.className = "AdvancedOnly";
     }
-    select.onchange = function() {
-      this.blur();
-      let selectedValue = parseInt(select.value);
-      spawnData[i].id = selectedValue;
+    select.appendChild(option);
+  }
+  select.onchange = function() {
+    this.blur();
+    let selectedValue = parseInt(select.value);
+    spawnData.id = selectedValue;
+    refreshSpawnData(index);
+  }
+  select.value = spawnData.id;
+
+  return select;
+}
+
+/* ------------ Display Info from AllSpawnData ------------ */
+
+function MakeDetailsForAllSpawns(index) {
+  const divContainer = document.createElement("div");
+
+  const details = document.createElement("details");
+  details.dataset.matchingIndex = index;
+
+  // show summary for text like "Player - Pilot Spawns (2)"
+  const summary = DOM_addAny("summary", {
+    "innerText": getHeaderNameOfSpawn(index)
+  });
+  summary.addEventListener('click', (e) => {
+    const toExpand = !details.open;
+    DisplayOneSpawnDataFromScratch(index, toExpand);
+    if (index != 0 && AllSpawnData[index-1].type == "Spawn Limit") {
+      refreshSpawnData(index-1);
+    }
+    refreshSpawnData(index);
+  });
+  details.appendChild(summary);
+
+  // show all SVG buttons on right hand side
+  const makeButtonWithSVG= function(svg) {
+    const toReturn = document.createElement("button");
+    toReturn.innerHTML += svg;
+    return toReturn;
+  }
+  const SVGContainer = DOM_addAny("div", { "className": "FileQuickOptions" });
+  SVGContainer.appendChild(makeButtonWithSVG(eyeInvisibleSVG));
+  SVGContainer.appendChild(makeButtonWithSVG(eyeVisibleSVG));
+  SVGContainer.appendChild(makeButtonWithSVG(XSVG));
+  const allSVGs = SVGContainer.getElementsByTagName("button");
+  //    Make Element Visible (3d view)
+  allSVGs[0].classList.add("ThreeJSOnly");
+  allSVGs[0].addEventListener('click', (e) => {
+    toggleRenderIndex(0, true);
+  });
+  //    Make Element invisible (3d view)
+  allSVGs[1].classList.add("ThreeJSOnly");
+  allSVGs[1].addEventListener('click', (e) => {
+    toggleRenderIndex(0, false);
+  });
+  //    Delete Element
+  if (index < 12) allSVGs[2].style.display = "none";
+  allSVGs[2].addEventListener('click', (e) => {
+    AllSpawnData.splice(index, 1);
+    DisplayAllSpawnDataFromScratch();
+  });
+
+  divContainer.appendChild(details);
+  divContainer.appendChild(SVGContainer);
+  return divContainer;
+}
+
+function DisplayOneSpawnDataFromScratch(index, expand) {
+  // delete elements if collapsing
+  const detailNumber = AllSpawnData.slice(0, index + 1).filter(spawn => !spawn.name.includes("Limit")).length;
+  const details = document.getElementById("SpawnDetails").getElementsByTagName("details")[detailNumber - 1];
+  console.assert(!expand || details.children.length == 1);
+  if (!expand) {
+    for (let i = 0; i < details.children.length; i++) {
+      const child = details.children[i];
+      if (child.tagName.toLowerCase() !== "summary") {
+        details.removeChild(child);
+        i--;
+      }
+    }
+    return;
+  }
+
+  // various setup
+  const toAdd = DOM_addAny("div", { "className": "DetailsContent" });
+  const addGridAndButtons = function(index, gridClass, isLimit) {
+    const toReturn = document.createDocumentFragment();
+
+    const grid = DOM_addAny("div", { "className": gridClass });
+    toReturn.appendChild(grid);
+
+    const buttonContainer = DOM_addAny("div", { "className": "addNewRow" });
+    const buttonAdd = DOM_addAny("button", { "innerText": isLimit ? "Add New Limit" : "Add New Spawn", "className": isLimit ? "AdvancedOnly" : "" });
+    buttonAdd.addEventListener('click', (e) => {
+      e.target.blur();
+      addNewSpawn_defaults(index);
       refreshSpawnData(index);
+    });
+    buttonContainer.appendChild(buttonAdd);
+    if (!isLimit) {
+      const buttonQuickCamera = DOM_addAny("button", { "innerText": "Quick Add (Camera Position)", "className": "ThreeJSOnly" });
+      buttonQuickCamera.addEventListener('click', (e) => {
+        e.target.blur();
+        console.warn("DO");
+      });
+      buttonContainer.appendChild(buttonQuickCamera);
+      const buttonQuickCollide = DOM_addAny("button", { "innerText": "Quick Add (Looking At)", "className": "ThreeJSOnly" });
+      buttonQuickCollide.addEventListener('click', (e) => {
+        e.target.blur();
+        console.warn("DO");
+      });
+      buttonContainer.appendChild(buttonQuickCollide);
     }
-    divForID.appendChild(select);
-    
-    divForID.appendChild(makePTagOfText("Raw Value:", true));
-    let valueInput = makeFixedNumInput(spawnData[i].id, -2147483648, 4294967295, 1, index, i, "id");
-    valueInput.className = "AdvancedOnly";
-    valueInput.value = spawnData[i].id;
-    divForID.appendChild(valueInput);
+    toReturn.appendChild(buttonContainer);
 
-    gridDiv.appendChild(divForID);
+    return toReturn;
+  }
+
+  // add text to see on front end
+  if (index != 0 && AllSpawnData[index-1].name.indexOf("Limit") != -1) {
+    toAdd.appendChild(DOM_addAny("h2", { "innerText": "Spawn Limit" }));
+    const ul = document.createElement("ul");
+    ul.appendChild(DOM_addAny("li", { "innerText": "Depending on the number of players in the game, only a set amount of this spawn can exist at a time." }));
+    ul.appendChild(DOM_addAny("li", { "innerText": "Values above 127 have inconsistent behavior depending on the map.", "className": "NotAdvancedOnly" }));
+    ul.appendChild(DOM_addAny("li", { "innerText": "This value can be read as unsigned or signed depending on the map. This causes problems with values bigger than 127.", "className": "AdvancedOnly" }));
+    toAdd.appendChild(ul);
+    toAdd.appendChild(addGridAndButtons(index-1, "gridOfSpawnInfoGeneric grid_SpawnLimitType", true));
+  }
+
+  toAdd.appendChild(DOM_addAny("h2", { "innerText": "Spawn Locations And Details" }));
+  const ul = document.createElement("ul");
+  ul.appendChild(DOM_addAny("li", { "innerText": "This table includes the locations and other information for the selected spawn type." }));
+  switch (AllSpawnData[index].type) {
+    case "Player Spawn":
+      ul.appendChild(DOM_addAny("li", { "innerText": "This specific spawn is for when the player spawns in and contains a location and angle in degrees." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "Since you are in advanced mode you can set the unused 2 bytes within the angle to whatever you need.", "className": "AdvancedOnly" }));
+      toAdd.appendChild(ul);
+      toAdd.appendChild(addGridAndButtons(index, "gridOfSpawnInfoGeneric grid_PlayerSpawnType", false));
+      break;
+    case "Vehicle Spawn":
+      ul.appendChild(DOM_addAny("li", { "innerText": "This specific spawn is for unoccupied vehicles. These contain a position, angle in degrees, and type of vehicle(s) to spawn in there." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "Vehicles won't spawn within 10 or so units from each other even when below the spawn limit." }));
+      toAdd.appendChild(ul);
+      toAdd.appendChild(addGridAndButtons(index, "gridOfSpawnInfoGeneric grid_VehicleSpawnType", false));
+      break;
+    case "Weapon Spawn":
+      ul.appendChild(DOM_addAny("li", { "innerText": "This specific spawn is for items and powerups you find around the map. These contain a position and type of weapon/powerup to spawn." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "Pilot weapons will spawn the on closest floor below it even if placed up far in the sky." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "The spawn limit can be ignored when mixing items not suited for this section. Therefore you can only do that in Advanced Mode." }));
+      toAdd.appendChild(ul);
+      toAdd.appendChild(addGridAndButtons(index, "gridOfSpawnInfoGeneric grid_WeaponSpawnType", false));
+      break;
+    case "Crown Spawn":
+      ul.appendChild(DOM_addAny("li", { "innerText": "This specific spawn is for crown exclusive to its one game mode." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "Just like the pilot items it spawns on the closest floor below it." }));
+      toAdd.appendChild(ul);
+      toAdd.appendChild(addGridAndButtons(index, "gridOfSpawnInfoGeneric grid_CrownSpawnType", false));
+      break;
+    case "Custom 16 bytes":
+      ul.appendChild(DOM_addAny("li", { "innerText": "This is a spawn that has no effect on the game." }));
+      ul.appendChild(DOM_addAny("li", { "innerText": "This only exists in case someone wants a new category for their own mod." }));
+      toAdd.appendChild(ul);
+      toAdd.appendChild(addGridAndButtons(index, "gridOfSpawnInfoGeneric grid_Custom16Type", false));
+      break;
+    default:
+      console.error("Invalid spawn type:", AllSpawnData[index].type);
+      break;
+  }
+
+  details.appendChild(toAdd);
+}
+function refreshSpawnData(index, recalculate = true) {
+  const isLimit = AllSpawnData[index].type == "Spawn Limit";
+  const detailNumber = AllSpawnData.slice(0, index + 1).filter(spawn => !spawn.name.includes("Limit")).length + (isLimit);
+  const details = document.getElementById("SpawnDetails").getElementsByTagName("details")[detailNumber - 1];
+  const RelevantSummaryElement = details.getElementsByTagName("summary")[0];
+  if (!isLimit)
+    RelevantSummaryElement.textContent = AllSpawnData[index].name + " (" + AllSpawnData[index].spawns.length + ")"
+
+  let spawnType = AllSpawnData[index].type;
+  switch (spawnType) {
+    case "Player Spawn":
+      refreshSpawnData_PlayerSpawn(index, details);
+      break;
+    case "Vehicle Spawn":
+      refreshSpawnData_VehicleSpawn(index, details);
+      break;
+    case "Weapon Spawn":
+      refreshSpawnData_WeaponSpawn(index, details);
+      break;
+    case "Crown Spawn":
+      refreshSpawnData_CrownSpawn(index, details);
+      break;
+    case "Spawn Limit":
+      refreshSpawnData_SpawnLimit(index, details);
+      break;
+    case "Custom 16 bytes":
+      refreshSpawnData_Custom16Type(index, details);
+      break;
+    default:
+      console.error("Unknown spawn type:", spawnType);
+  }
+
+  if (recalculate) {
+    recalculateFileContents();
+    if (document.getElementById("ThreeJSRenderedCheckMark").checked) makeAllShapesFromScratch();
+  }
+  wasFileChanged = true;
+  focusOnElement(lastFocusedPath);
+}
+function refreshSpawnData_CrownSpawn(index, details) {
+  if (AllSpawnData[index].type != "Crown Spawn") {
+    console.error("Tried to refresh crown spawn data, but type is not crown spawn! Type: " + AllSpawnData[index].type);
+    return;
+  }
+
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
+
+  // do top row
+  const row1Text = ["#", "X position", "Y position", "Z position", "Unused 4 Bytes", "Other"];
+  const row1AdvancedMode = [false, false, false, false, true, false];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
+  }
+
+  // add new elements for each spawn
+  for (let i = 0; i < spawnData.length; i++) {
+    // row number
+    frag.appendChild(makePTagOfText(i+1, false));
+
+    // x y and z pos manipulation
+    frag.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
+
+    // unused 4 bytes
+    let divForUnused4Bytes = document.createElement("div");
+    divForUnused4Bytes.className = "AdvancedOnly";
+    divForUnused4Bytes.appendChild(makeFixedNumInput(spawnData[i].unused_4_bytes, -2147483648, 4294967295, 1, index, i, "unused_4_bytes"));
+    frag.appendChild(divForUnused4Bytes);
 
     // Other Box
-    gridDiv.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
-
-    // update the value of the select box
-    select.value = spawnData[i].id;
+    frag.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
   }
+
+  gridDiv.replaceChildren(frag);
 }
-function refreshSpawnData_VehicleSpawn(index) {
+function refreshSpawnData_WeaponSpawn(index, details) {
+  if (AllSpawnData[index].type != "Weapon Spawn") {
+    console.error("Tried to refresh weapon spawn data, but type is not weapon spawn! Type: " + AllSpawnData[index].type);
+    return;
+  }
+
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
+
+  // do top row
+  const row1Text = ["#", "X position", "Y position", "Z position", "ID", "Other"];
+  const row1AdvancedMode = [false, false, false, false, false, false];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
+  }
+
+  // add new elements for each spawn
+  for (let i = 0; i < spawnData.length; i++) {
+    // row number
+    frag.appendChild(makePTagOfText(i+1, false));
+
+    // x y and z pos manipulation
+    frag.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
+
+    // ID
+    const divForID = document.createElement("div");
+    const valueInput = makeFixedNumInput(spawnData[i].id, -2147483648, 4294967295, 1, index, i, "id");
+    valueInput.className = "AdvancedOnly";
+    valueInput.value = spawnData[i].id;
+    divForID.appendChild(makeSelectWeaponIDs(index, i));
+    divForID.appendChild(makePTagOfText("Raw Value:", true));
+    divForID.appendChild(valueInput);
+    frag.appendChild(divForID);
+
+    // Other Box
+    frag.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
+  }
+
+  gridDiv.replaceChildren(frag);
+}
+function refreshSpawnData_VehicleSpawn(index, details) {
   if (AllSpawnData[index].type != "Vehicle Spawn") {
     console.error("Tried to refresh vehicle spawn data, but type is not vehicle spawn! Type: " + AllSpawnData[index].type);
     return;
   }
 
-  const numColumns = 7;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
 
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
+  // do top row
+  const row1Text = ["#", "X position", "Y position", "Z position", "Angle", "ID", "Other"];
+  const row1AdvancedMode = [false, false, false, false, false, false, false];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
   }
 
   // add new elements for each spawn
   for (let i = 0; i < spawnData.length; i++) {
     // row number
-    gridDiv.appendChild(makePTagOfText(i+1, false));
+    frag.appendChild(makePTagOfText(i+1, false));
 
     // x y and z pos manipulation
-    gridDiv.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
 
     // angle
     let divForAngle = document.createElement("div");
     divForAngle.appendChild(makeFixedNumInput(spawnData[i].angle, 0, 65535, 1, index, i, "angle"));
-    gridDiv.appendChild(divForAngle);
+    frag.appendChild(divForAngle);
 
     // ID
-    let divForID = document.createElement("div");
-    let allKnownIDs = ["Arwing/Wolfen", "Wolfen", "Landmaster", "Arwing/Wolfen/Landmaster"];
-    let allKnownValues = [1, 2, 3, 6];
-
-    let select = document.createElement("select");
-    select.name = "Vehicle_ID_Select"
-    for (let j = 0; j < allKnownIDs.length; j++) {
-      let option = document.createElement("option");
-      option.value = allKnownValues[j];
-      option.text = allKnownIDs[j];
-      if (spawnData[i].id == allKnownValues[j]) {
-        option.selected = true;
-      }
-      select.appendChild(option);
-    }
-    select.onchange = function() {
-      this.blur();
-      let selectedValue = parseInt(select.value);
-      spawnData[i].id = selectedValue;
-      refreshSpawnData(index);
-    }
-    divForID.appendChild(select);
-    
+    const divForID = document.createElement("div");
+    divForID.appendChild(makeSelectVehicleIDs(index, i));
     divForID.appendChild(makePTagOfText("Raw Value:", true));
-    let valueInput = makeFixedNumInput(spawnData[i].id, -32768, 65535, 1, index, i, "id");
+    const valueInput = makeFixedNumInput(spawnData[i].id, -32768, 65535, 1, index, i, "id");
     valueInput.className = "AdvancedOnly";
     valueInput.value = spawnData[i].id;
     divForID.appendChild(valueInput);
-
-    gridDiv.appendChild(divForID);
+    frag.appendChild(divForID);
 
     // Other Box
-    gridDiv.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
-
-    // update the value of the select box
-    select.value = spawnData[i].id;
+    frag.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
   }
+
+  gridDiv.replaceChildren(frag);
 }
-function refreshSpawnData_SpawnLimit(index) {
+function refreshSpawnData_SpawnLimit(index, details) {
   if (AllSpawnData[index].type != "Spawn Limit") {
     console.error("Tried to refresh spawn limit data, but type is not spawn limit! Type: " + AllSpawnData[index].type);
     return;
   }
 
-  const numColumns = 3;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
 
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
+  // do top row
+  const row1Text = ["#", "Maximum Amount of Spawns", "Other"];
+  const row1AdvancedMode = [false, false, true];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
   }
 
   // add new elements for each spawn
   for (let i = 0; i < spawnData.length; i++) {
     // row number
-    gridDiv.appendChild(makePTagOfText(i+1, i == 0));
+    frag.appendChild(makePTagOfText(i+1, i == 0));
 
     // max amount of spawns manipulation
-    let divForAmt = document.createElement("div");
+    const divForAmt = document.createElement("div");
     divForAmt.appendChild(makeFixedNumInput(spawnData[i].val, 0, 255, 1, index, i, "val"));
     if (i == 0) { divForAmt.className = "AdvancedOnly"; }
-    gridDiv.appendChild(divForAmt);
+    frag.appendChild(divForAmt);
 
     // Other Box
-    let otherBox = makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length);
-    otherBox.className = "AdvancedOnly";
-    gridDiv.appendChild(otherBox);
+    const otherBox = makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length);
+    otherBox.classList.add("AdvancedOnly");
+    frag.appendChild(otherBox);
   }
+
+  gridDiv.replaceChildren(frag);
 }
-function refreshSpawnData_PlayerSpawn(index) {
+function refreshSpawnData_PlayerSpawn(index, details) {
   if (AllSpawnData[index].type != "Player Spawn") {
     console.error("Tried to refresh player spawn data, but type is not Player Spawn! Type: " + AllSpawnData[index].type);
     return;
   }
 
-  const numColumns = 7;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
 
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
+  // do top row
+  const row1Text = ["#", "X position", "Y position", "Z position", "Unused 2 Bytes", "Angle", "Other"];
+  const row1AdvancedMode = [false, false, false, false, true, false, false];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
   }
 
   // add new elements for each spawn
   for (let i = 0; i < spawnData.length; i++) {
     // row number
-    gridDiv.appendChild(makePTagOfText(i+1, false));
+    frag.appendChild(makePTagOfText(i+1, false));
 
     // x y and z pos manipulation
-    gridDiv.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
 
     // unused 2 bytes
-    let divForUnused2Bytes = document.createElement("div");
+    const divForUnused2Bytes = document.createElement("div");
     divForUnused2Bytes.className = "AdvancedOnly";
     divForUnused2Bytes.appendChild(makeFixedNumInput(spawnData[i].unused_2_bytes, -32768, 65535, 1, index, i, "unused_2_bytes"));
-    gridDiv.appendChild(divForUnused2Bytes);
+    frag.appendChild(divForUnused2Bytes);
 
     // angle
-    let divForAngle = document.createElement("div");
+    const divForAngle = document.createElement("div");
     divForAngle.appendChild(makeFixedNumInput(spawnData[i].angle, 0, 65535, 1, index, i, "angle"));
-    gridDiv.appendChild(divForAngle);
+    frag.appendChild(divForAngle);
 
     // Other Box
-    gridDiv.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
+    frag.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
   }
+
+  gridDiv.replaceChildren(frag);
 }
-function refreshSpawnData_Custom16Type(index) {
+function refreshSpawnData_Custom16Type(index, details) {
   if (AllSpawnData[index].type != "Custom 16 bytes") {
     console.error("Tried to refresh Custom 16 bytes data, but type is not Custom 16 bytes! Type: " + AllSpawnData[index].type);
     return;
   }
 
-  const numColumns = 9;
-  let spawnData = AllSpawnData[index].spawns;
-  let gridDiv = document.getElementsByClassName("gridOfSpawnInfoGeneric")[index];
+  const spawnData = AllSpawnData[index].spawns;  
+  const isLimitBeforeIt = (index > 0 && AllSpawnData[index-1].type == "Spawn Limit");
+  const gridDiv = details.getElementsByClassName("gridOfSpawnInfoGeneric")[isLimitBeforeIt ? 1 : 0];
+  if (!gridDiv) return; // the appropriate data isn't expanded on the left side
+  const frag = document.createDocumentFragment();
 
-  // delete all elements not in the first row
-  while (gridDiv.children.length > numColumns) {
-    gridDiv.removeChild(gridDiv.lastChild);
+  // do top row
+  const row1Text = ["#", "X position", "Y position", "Z position", "Byte 13", "Byte 14", "Byte 15", "Byte 16", "Other"];
+  const row1AdvancedMode = [false, false, false, false, false, false, false, false, false];
+  for (let i = 0; i < row1Text.length; i++) {
+    frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
   }
 
   // add new elements for each spawn
   for (let i = 0; i < spawnData.length; i++) {
     // row number
-    gridDiv.appendChild(makePTagOfText(i+1, false));
+    frag.appendChild(makePTagOfText(i+1, false));
 
     // x y and z pos manipulation
-    gridDiv.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
-    gridDiv.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].x_pos, index, i, "x_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].y_pos, index, i, "y_pos"));
+    frag.appendChild(makePositionElements(spawnData[i].z_pos, index, i, "z_pos"));
 
     // byte 13
-    let byte13Div = document.createElement("div");
+    const byte13Div = document.createElement("div");
     byte13Div.appendChild(makeFixedNumInput(spawnData[i].byte_13, -128, 255, 1, index, i, "byte_13"));
-    gridDiv.appendChild(byte13Div);
+    frag.appendChild(byte13Div);
 
     // byte 14
-    let byte14Div = document.createElement("div");
+    const byte14Div = document.createElement("div");
     byte14Div.appendChild(makeFixedNumInput(spawnData[i].byte_14, -128, 255, 1, index, i, "byte_14"));
-    gridDiv.appendChild(byte14Div);
+    frag.appendChild(byte14Div);
 
     // byte 15
-    let byte15Div = document.createElement("div");
+    const byte15Div = document.createElement("div");
     byte15Div.appendChild(makeFixedNumInput(spawnData[i].byte_15, -128, 255, 1, index, i, "byte_15"));
-    gridDiv.appendChild(byte15Div);
+    frag.appendChild(byte15Div);
 
     // byte 16
-    let byte16Div = document.createElement("div");
+    const byte16Div = document.createElement("div");
     byte16Div.appendChild(makeFixedNumInput(spawnData[i].byte_16, -128, 255, 1, index, i, "byte_16"));
-    gridDiv.appendChild(byte16Div);
+    frag.appendChild(byte16Div);
 
     // Other Box
-    gridDiv.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
+    frag.appendChild(makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length));
   }
-}
-function AddButtonAtBottom() {
-  let masterDiv = document.createElement("div");
 
-  let buttonAddCustom = document.createElement("button");
-  buttonAddCustom.className = "CustomAddSpawnButton AdvancedOnly";
-  buttonAddCustom.textContent = "Add Custom Spawn Type";
-  buttonAddCustom.onclick = function() {
-    this.blur();
-    addCustom16BytesToSpawnData();
-    DisplayAllSpawnDataFromScratch();
-  }
-  masterDiv.appendChild(buttonAddCustom);
-
-  document.getElementById("SpawnInfoBox").appendChild(masterDiv);
+  gridDiv.replaceChildren(frag);
 }
 
 function DisplayAllSpawnDataFromScratch() {
   // since everything is removed and added again, we need to remember which spawn types were opened
   let OpenedDetails = new Array(AllSpawnData.length).fill(false);
-  const allDetails = document.getElementById("SpawnInfoBox").getElementsByTagName("details");
+  const allDetails = document.getElementById("SpawnDetails").getElementsByTagName("details");
   for (let i = 0; i < Math.min(allDetails.length, AllSpawnData.length); i++) {
     OpenedDetails[i] = allDetails[i].open;
   }
 
   // remove and add everything again
-  WipeDisplayedSpawnData();
-  AddButtonsAtTop();
+  const frag = document.createDocumentFragment();
   for (let i = 0; i < AllSpawnData.length; i++) {
-    DisplaySpawnDataFromScratch(i);
-    refreshSpawnData(i, false);
+    if (AllSpawnData[i].name.indexOf("Limit") != -1) continue;
+    frag.appendChild(MakeDetailsForAllSpawns(i));
   }
-  AddButtonAtBottom();
+  document.getElementById("SpawnDetails").replaceChildren(frag);
   recalculateFileContents();
 
   // Reopen details the user already opened
-  const newDetails = document.getElementById("SpawnInfoBox").getElementsByTagName("details");
+  const newDetails = document.getElementById("SpawnDetails").getElementsByTagName("details");
   for (let i = 0; i < newDetails.length; i++) {
-    newDetails[i].open = OpenedDetails[i];
+    if (!OpenedDetails[i]) continue;
+    newDetails[i].getElementsByTagName("summary")[0].click();
   }
 
   // For 3D viewer (if even present)
-  if (document.getElementById("UnloadedThreeJSButton") == null) {
+  if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
     document.getElementsByClassName("ThreeJSKey")[8].style.display = (AllSpawnData.length > 12) ? "" : "none";
     makeAllShapesFromScratch();
   }
+
+  focusOnElement(lastFocusedPath);
 }
 
 // ---------------------------- File Logic  --------------------------
@@ -969,6 +985,30 @@ function parseFile(file) {
 function dropHandler(ev) {  
   ev.preventDefault();
   fileChange(ev.dataTransfer.items[0].getAsFile());
+}
+
+/* --------------------------------- Buttons on left half of screen ------------------------------ */ 
+
+function ResetAllSpawns() {
+  let response = confirm("Reset all spawns (this can not be undone)?");
+  if (!response) { return; }
+  initializeSpawnData();
+  DisplayAllSpawnDataFromScratch();
+  wasFileChanged = false;
+}
+
+function ChangeAllDetails(expand) {
+  let details = document.querySelectorAll("#SpawnDetails details");
+  for (let i = 0; i < details.length; i++) {
+    if (details[i].open == expand) continue;
+    details[i].getElementsByTagName("summary")[0].click();
+  }
+}
+
+function AddCustomSpawn() {
+  this.blur();
+  addCustom16BytesToSpawnData();
+  DisplayAllSpawnDataFromScratch();
 }
 
 // --------------------------------- Downloading Logic ------------------------------- */

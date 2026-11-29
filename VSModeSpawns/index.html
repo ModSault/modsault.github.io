@@ -17,6 +17,7 @@
 
   <body>
     <input type="checkbox" id="AdvancedModeCheckMark" name="AdvancedModeCheckMark">
+    <input type="checkbox" id="ThreeJSRenderedCheckMark" name="ThreeJSRenderedCheckMark" hidden>
     <input type="file" id="JSONLoadFile" name="JSONLoadFile" accept=".json" onchange="LoadJSONFile(this.files[0]);" hidden>
     <script>makeNavBar("..");</script>
     <script>makeHeader("Star Fox Assault Vs Mode Spawn Manipulation", updateFilenameGrid);</script>
@@ -52,7 +53,19 @@
 
       <br>
       <div id="ContentSplitter">
-        <div class="box" id="SpawnInfoBox"></div>
+        <div class="box" id="SpawnInfoBox">
+          <div id="SpawnInfoBox_Top">
+            <button onclick="ResetAllSpawns();">Reset All Spawns</button>
+            <button onclick="ChangeAllDetails(false);">Collapse All</button>
+            <button onclick="ChangeAllDetails(true);">Expand All</button>
+          </div>
+          <div id="SpawnDetails"></div>
+          <div id="SpawnInfoBox_Bottom" class="AdvancedOnly">
+            <button onclick="AddCustomSpawn();">Add Custom Spawn Type</button>
+            <p>This adds a new generic spawn type to the file.</p>
+            <p>The game won't read from it, so only use this if you also plan to edit the game's code.</p>
+          </div>
+        </div>
 
         <div class="box" id="ThreeJsDisplay">
           <button id="UnloadedThreeJSButton" onclick="initialize3DDisplay()">Load 3D Display (website will download more and run slower)</button>

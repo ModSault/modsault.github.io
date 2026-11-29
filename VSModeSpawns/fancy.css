@@ -75,14 +75,39 @@ button, summary {cursor: pointer;}
 
 /* ------------- Each Spawn's content ------------- */
 
-#SpawnInfoBox { min-width: 1125px; flex-grow: 1; height: 1000px; overflow: auto; padding: unset; }
+#SpawnInfoBox { min-width: 850px; flex-grow: 1; height: 1000px; overflow: auto; padding: unset; }
 #SpawnInfoBox > * { position: relative; }
-#SpawnInfoBox details { padding: 0 20px 0 20px; min-width: max-content; }
 #SpawnInfoBox details {
-    padding-bottom: 10px;
+    padding: 10px 10px 10px 20px;
+    min-width: max-content;
     border-bottom: var(--navbar-background-color-hover) 4px solid;
 }
-#SpawnInfoBox details { padding-top: 10px; }
+#SpawnInfoBox h2 {
+    margin-top: 15px;
+}
+#SpawnInfoBox p {
+    margin: 0;
+}
+#SpawnDetails li {
+    width: 700px;
+}
+#SpawnDetails > div {
+    position: relative;
+}
+#SpawnDetails .FileQuickOptions {
+    display: flex;
+    position: absolute;
+    height: 15px;
+    right: 10px;
+    gap: 5px;
+    top: 6px;
+}
+#SpawnDetails .FileQuickOptions button {
+    background-color: transparent;
+    border: 0;
+    padding: 2px;
+    height: 30px;
+}
 details > div {
     margin: 10px 10px 0 30px;
     display: flex;
@@ -92,11 +117,27 @@ details > div {
 summary {
     font-size: 20px;
 }
+.DetailsContent {
+    margin-left: 0;
+    margin-right: 0;
+}
+.OtherBoxDiv {
+    display: flex;
+    gap: 5px;
+}
+.OtherBoxDiv > button:not(.ThreeJSOnly) {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+    width: 30px;
+    height: 30px;
+}
 
 /* ------------- For buttons to collapse and Expand and Add Custom Spawn ------------- */
 
-#SpawnInfoBox > .collapseExpandButtons { position: sticky; }
-.collapseExpandButtons {
+#SpawnInfoBox_Top, #SpawnInfoBox_Bottom {
+    position: sticky;
+    gap: 30px;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -104,14 +145,28 @@ summary {
     top: 0;
     background-color: var(--background-color-tooltip);
     z-index: 2;
-    border-bottom: var(--navbar-background-color-hover) 4px solid;
 }
-.collapseExpandButtons > button, .CustomAddSpawnButton {
+#SpawnInfoBox_Top { border-bottom: var(--navbar-background-color-hover) 4px solid; }
+#SpawnInfoBox_Bottom {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+
+    flex-direction: column;
+    gap: 5px;
+    border-top: var(--navbar-background-color-hover) 4px solid;
+}
+#SpawnInfoBox_Top > button, #SpawnInfoBox_Bottom > button {
     font-size: 20px;
     margin: 2px;
 }
-.CustomAddSpawnButton {
-    margin: 10px;
+#SpawnInfoBox_Bottom p {
+    margin: 0;
+}
+#SpawnInfoBox_Top > button:nth-child(1) {
+    background-color: var(--red-button);
+}
+#SpawnInfoBox_Bottom > button:nth-child(1) {
     background-color: var(--green-button);
 }
 
@@ -129,12 +184,12 @@ summary {
     border-bottom: var(--table-border-color) 1px solid;
     border-right: var(--table-border-color) 1px solid;
     text-align: center;
-    padding: 7px;
+    padding: 5px;
     justify-content: center;
     align-items: center;
 }
 .gridOfSpawnInfoGeneric input {
-    width: 120px;
+    width: 85px;
     font-size: 16px;
     text-align: left;
 }
@@ -181,56 +236,6 @@ summary {
 .grid_Custom16Type > *:nth-child(9n+1) { border-left: var(--table-border-color) 1px solid; }
 .grid_Custom16Type > *:nth-child(9n+9) { flex-direction: row; }
 
-/* ------------- Arrows and Red X ------------- */
-
-.arrow-down, .arrow-up {
-    background-color: transparent;
-    width: 30px;
-    height: 30px;
-    border-color: transparent;
-    margin: 3px;
-    position: relative;
-}
-.arrow-down::before, .arrow-up::before {
-    content: '';
-    position: absolute;
-    transform-origin: center;
-    left: 0px;
-    top: 0px;
-    width: 30px;
-    height: 30px;
-    background-color: var(--input-file-grey);
-    border-top: 0;
-    clip-path: polygon(0% 60%, 20% 60%, 20% 0%, 80% 0%, 80% 60%, 100% 60%, 50% 100%);
-}
-.arrow-up::before { transform: rotate(180deg); }
-.red-x { /* chatGPT helped a lot with the red X */
-    position: relative;
-    width: 30px;
-    height: 30px;
-    background-color: unset;
-    border: 0;
-    margin: 3px;
-}
-.red-x::before, .red-x::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 4px;
-    height: 30px;
-    background-color: var(--red-button);
-    transform-origin: center;
-}
-.red-x::before { transform: translate(-50%, -50%) rotate(45deg); }
-.red-x::after { transform: translate(-50%, -50%) rotate(-45deg); }
-.CustomSpawnRedX {
-    height: 15px;
-    position: absolute;
-    right: 10px;
-    top: 12px;
-}
-
 /* ------------ Additional Information Formatting -------------- */
 
 .box h3 {
@@ -243,24 +248,16 @@ summary {
 /* ------------- Green Button to add new row ------------- */
 
 .addNewRow {
-    background-color: var(--green-button);
-    width: 100px;
-    height: 40px;
-    margin: 5px auto;
+    margin: 10px 5px 5px 5px;
+    display: flex;
     position: relative;
+    gap: 20px;
 }
-.addNewRow::before, .addNewRow::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 4px;
-    height: 20px;
-    background-color: var(--font-color-invert);
-    transform-origin: center;
+.addNewRow button {
+    font-size: 18px;
+    background-color: var(--green-button);
 }
-.addNewRow::before { transform: translate(-50%, -50%) rotate(90deg); }
-.addNewRow::after { transform: translate(-50%, -50%) rotate(180deg); }
+
 
 /* ------------- File Preview Grids ------------------ */
 
