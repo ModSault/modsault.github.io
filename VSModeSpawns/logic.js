@@ -181,7 +181,7 @@ function makePositionElements(value, index_SpawnType, index_SpawnNumber, nameOfE
 
   let floatInput = document.createElement("input");
   floatInput.type = "number";
-  floatInput.value = value;
+  floatInput.value = parseFloat(value).toFixed(2);
   floatInput.step = "any";
   floatInput.name = "Position_As_Float";
   floatInput.onchange = function() {
@@ -232,11 +232,11 @@ function makeFixedNumInput(value, min, max, step, index_SpawnType, index_SpawnNu
   }
   return input;
 }
-function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNumber, totalNumSpawns) {
+function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNumber, totalNumSpawns, hideArrows = false) {
   let divForOtherBox = document.createElement("div");
   divForOtherBox.classList.add("OtherBoxDiv");
 
-  if (haveUpArrow) {
+  if (!hideArrows && haveUpArrow) {
     let upArrow = document.createElement("button");
     upArrow.innerHTML += arrowDownwardSVG;
     upArrow.classList.add("rotate180");
@@ -250,7 +250,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
     divForOtherBox.appendChild(upArrow);
   }
 
-  if (haveDownArrow) {
+  if (!hideArrows && haveDownArrow) {
     let downArrow = document.createElement("button");
     downArrow.innerHTML += arrowDownwardSVG;
     downArrow.onclick = function() {
@@ -648,7 +648,7 @@ function refreshSpawnData_WeaponSpawn(index, details) {
   const frag = document.createDocumentFragment();
 
   // do top row
-  const row1Text = ["#", "X position", "Y position", "Z position", "ID", "Other"];
+  const row1Text = ["#", "X position", "Y position", "Z position", "Item", "Other"];
   const row1AdvancedMode = [false, false, false, false, false, false];
   for (let i = 0; i < row1Text.length; i++) {
     frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
@@ -693,7 +693,7 @@ function refreshSpawnData_VehicleSpawn(index, details) {
   const frag = document.createDocumentFragment();
 
   // do top row
-  const row1Text = ["#", "X position", "Y position", "Z position", "Angle", "ID", "Other"];
+  const row1Text = ["#", "X position", "Y position", "Z position", "Angle", "Vehicle(s)", "Other"];
   const row1AdvancedMode = [false, false, false, false, false, false, false];
   for (let i = 0; i < row1Text.length; i++) {
     frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
@@ -743,7 +743,7 @@ function refreshSpawnData_SpawnLimit(index, details) {
   const frag = document.createDocumentFragment();
 
   // do top row
-  const row1Text = ["#", "Maximum Amount of Spawns", "Other"];
+  const row1Text = ["Number of Players", "Maximum Spawn Count", "Other"];
   const row1AdvancedMode = [false, false, true];
   for (let i = 0; i < row1Text.length; i++) {
     frag.appendChild(makePTagOfText(row1Text[i], row1AdvancedMode[i]));
@@ -761,7 +761,7 @@ function refreshSpawnData_SpawnLimit(index, details) {
     frag.appendChild(divForAmt);
 
     // Other Box
-    const otherBox = makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length);
+    const otherBox = makeOtherBox(i != 0, i+1 != spawnData.length, index, i, spawnData.length, true);
     otherBox.classList.add("AdvancedOnly");
     frag.appendChild(otherBox);
   }
