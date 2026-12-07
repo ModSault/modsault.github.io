@@ -69,105 +69,43 @@
 
         <div class="box" id="ThreeJsDisplay">
           <button id="UnloadedThreeJSButton" onclick="initialize3DDisplay()">Load 3D Display (website will download more and run slower)</button>
-          <div id="ThreeJSLeftBar" style="display: none;">
-            <p>Powered By <a href="https://threejs.org/">ThreeJS</a>!</p>
+          <p id="ThreeJSLoadingText" class="ThreeJSHud NotThreeJSOnly" style="display: none;">Loading Threejs...</p>
+          <div class="ThreeJSOnly ThreeJSHud">
+            Movement - WASDQE<br>
+            Speed - Shift and V<br>
+            Camera - Mouse<br>
+            <div id="ThreeJSKeysGrid"></div>
+          </div>
+          <p class="ThreeJSOnly ThreeJSHud">
+            Powered By <a href="https://threejs.org/">ThreeJS</a>!
+            <br>
+            <button onclick="exportScene()">export scene as .glb</button>
+          </p>
+          <div class="ThreeJSOnly ThreeJSHud">
+            <div>
+              Position:
+              <input id="CameraPositionInput" onchange="CameraPositionChange(this.value)">
+            </div>
+            <div>
+              Angle:
+              <input id="CameraAngleInput" onchange="CameraAngleChange(this.value)">
+            </div>
+            <button onClick="resetCamera();">Reset Camera</button>
+            <div>
+              <input type="checkbox" id="ShowGridCheckbox" onchange="gridHelper.visible = this.checked" checked>
+              <label for="ShowGridCheckbox">Show Grid</label>
+            </div>
+          </div>
+          <div class="ThreeJSOnly ThreeJSHud">
+            <p id="LoadingMapText"></p>
             <input type="file" id="fileMap" name="fileMap" accept=".gltf,.glb,.obj,.mtl,.fbx,.dae,.stl,.ply,.3mf,.amf,.vtk,.vtp,.usdz" onchange="ChangeMapLoadedFile(this.files[0]);" hidden>
             <button onclick="document.getElementById('fileMap').click();">
               <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="var(--font-color-invert)"><path d="M450-313v-371L330-564l-43-43 193-193 193 193-43 43-120-120v371h-60ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></svg>
               Load Map
             </button>
-            <p id="LoadingMapText"></p>
-            <br>
-            <button onClick="resetCamera();">Reset Camera</button>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key00">On-Foot Spawns</label>
-              <span>
-                <input id="Key00" name="Key00" type="checkbox" onchange="toggleRenderIndex(0, this.checked);" checked>
-                <label for="Key00" class="arrow keyColor-red"></label>
-                <button onclick="quickAdd(0)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key01">Player as Arwing/Wolfen Spawns</label>
-              <span>
-                <input id="Key01" name="Key01" type="checkbox" onchange="toggleRenderIndex(1, this.checked);" checked>
-                <label for="Key01" class="arrow keyColor-blue"></label>
-                <button onclick="quickAdd(1)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key02">Player as Landmaster Spawns</label>
-              <span>
-                <input id="Key02" name="Key02" type="checkbox" onchange="toggleRenderIndex(2, this.checked);" checked>
-                <label for="Key02" class="arrow keyColor-green"></label>
-                <button onclick="quickAdd(2)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key04">Vehicle Spawn</label>
-              <span>
-                <input id="Key04" name="Key04" type="checkbox" onchange="toggleRenderIndex(4, this.checked);" checked>
-                <label for="Key04" class="arrow keyColor-orange"></label>
-                <button onclick="quickAdd(4)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key06">On-Foot Weapon Spawn</label>
-              <span>
-                <input id="Key06" name="Key06" type="checkbox" onchange="toggleRenderIndex(6, this.checked);" checked>
-                <label for="Key06" class="circle keyColor-red"></label>
-                <button onclick="quickAdd(6)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key08">On-Foot PowerUp Spawn</label>
-              <span>
-                <input id="Key08" name="Key08" type="checkbox" onchange="toggleRenderIndex(8, this.checked);" checked>
-                <label for="Key08" class="circle keyColor-green"></label>
-                <button onclick="quickAdd(8)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key10">Vehicle PowerUp Spawn</label>
-              <span>
-                <input id="Key10" name="Key10" type="checkbox" onchange="toggleRenderIndex(10, this.checked);" checked>
-                <label for="Key10" class="circle keyColor-blue"></label>
-                <button onclick="quickAdd(10)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key11">Crown Spawn</label>
-              <span>
-                <input id="Key11" name="Key11" type="checkbox" onchange="toggleRenderIndex(11, this.checked);" checked>
-                <label for="Key11" class="circle keyColor-yellow"></label>
-                <button onclick="quickAdd(11)">Quick Add</button>
-              </span>
-            </div>
-            <br>
-            <div class="ThreeJSKey">
-              <label for="Key12">Custom Spawn Type</label>
-              <span>
-                <input id="Key12" name="Key12" type="checkbox" onchange="toggleRenderIndex(12, this.checked);" checked>
-                <label for="Key12" class="circle keyColor-black"></label>
-                <button onclick="quickAdd(12)">Quick Add</button>
-              </span>
-            </div>
           </div>
-          <div id="ThreeJSRightBar" style="display: none;">
-            <p>Movement - WASDQE<br>Speed - Shift and V<br>Camera - Mouse</p>
-            <p>Loading Threejs...</p>
-            <p>Looking at No Spawns</p>
-            <p></p>
-            <button onclick="exportScene()">export scene as .glb</button>
-          </div>
+          <div class="ThreeJSOnly ThreeJSHud" id="LookingAtThreeJSText"></div>
+          <div class="ThreeJSOnly ThreeJSHud"></div> <!-- Reticle -->
         </div>
       </div>
 

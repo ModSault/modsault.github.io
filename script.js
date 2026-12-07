@@ -12,6 +12,8 @@ const downloadSVG = '<svg xmlns="http://www.w3.org/2000/svg" height="30px" viewB
 const uploadSVG = '<svg xmlns="http://www.w3.org/2000/svg" height="80px" viewBox="0 -960 960 960" width="80px" fill="var(--font-color)"><path d="M450-313v-371L330-564l-43-43 193-193 193 193-43 43-120-120v371h-60ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></svg>'
 const arrowDownwardSVG = '<svg xmlns="http://www.w3.org/2000/svg" height="30px" viewBox="0 -960 960 960" width="30px" fill="var(--font-color)"><path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"/></svg>'
 const XSVG = '<svg xmlns="http://www.w3.org/2000/svg" height="30px" viewBox="0 -960 960 960" width="30px" fill="var(--red-button)"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>';
+const LocationAdd = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" height="30px" width="30px" fill="var(--font-color)"><path d="M9.25,11.5h1.5V9.25H13V7.75H10.75V5.5H9.25V7.75H7v1.5H9.25V11.5ZM10,16.02q2.48-2.23 3.74-4.1T15,8.56q0-2.19-1.43-3.63T10,3.5T6.43,4.94T5,8.56q0,1.48 1.26,3.35T10,16.02ZM10,18q-3.27-2.73-4.89-5.07T3.5,8.56q0-2.79 1.85-4.68T9.99,2t4.65,1.89T16.5,8.56q0,2.02-1.6,4.35T10,18Zm0-9.5Z"/></svg>';
+const CameraAdd = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="30px" width="30px" fill="var(--font-color)"><path d="M9,16h2V13h3V11H11V8H9v3H6v2H9v3ZM4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4H16q0.82,0 1.41,0.59Q18,5.18 18,6v4.5l4-4v11l-4-4V18q0,0.82-0.59,1.41T16,20H4Zm0-2H16V6H4V18Zm0,0V6V18Z"/></svg>';
 
 // ---------------------------- Load Information from Local Storage  --------------------------
 

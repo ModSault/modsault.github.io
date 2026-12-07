@@ -110,6 +110,10 @@ function addNewSpawn(index, param1 = 0, param2 = 0, param3 = 0, param4 = 0, para
     default:
       console.error("Unknown spawn type:", spawnType);
   }
+
+  // if 3D view, determine if looking at new spawn
+  if(document.getElementById("ThreeJSRenderedCheckMark").checked)
+    forceRedoLookingAt = true;
 }
 
 function initializeSpawnData(addSpawns = true) {
@@ -284,11 +288,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
     goToButton.classList.add("ThreeJSOnly");
     goToButton.onclick = function() {
       this.blur();
-      newYaw = -1;
-      if (([0,1,2,4]).includes(index_SpawnType)) {
-        newYaw = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].angle;
-      }
-      setCamera(AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].x_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].y_pos, AllSpawnData[index_SpawnType].spawns[index_SpawnNumber].z_pos, newYaw);
+      LookAtHandler(index_SpawnType, index_SpawnNumber);
     }
     divForOtherBox.appendChild(goToButton);
   }
@@ -362,7 +362,7 @@ function makeSelectWeaponIDs(index, spawnID) {
 
 /* ------------ Display Info from AllSpawnData ------------ */
 
-function MakeDetailsForAllSpawns(index) {
+function MakeDetailForASpawn(index) {
   const divContainer = document.createElement("div");
 
   const details = document.createElement("details");
@@ -382,31 +382,69 @@ function MakeDetailsForAllSpawns(index) {
   });
   details.appendChild(summary);
 
+  // show icon
+  const isArrowIcon = AllSpawnData[index].type.includes("Player") || AllSpawnData[index].type.includes("Vehicle");
+  const iconContainer = DOM_addAny("span", { "className": "ThreeJSIconOutline" });
+  const icon = document.createElement("div");
+  icon.id = `3DKey_LeftSide_Icon_${index.toString(10).padStart(2, "0")}`;
+  icon.classList.add(isArrowIcon ? "arrow" : "circle" );
+  iconContainer.appendChild(icon);
+  // function "showAllKeysIn3DViewer" also fills in color
+  if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
+    const iconColor = `#${SpawnVisuals[index].color.toString(16).padStart(6, '0')}`;
+    icon.style.background = iconColor;
+  }
+
   // show all SVG buttons on right hand side
-  const makeButtonWithSVG= function(svg) {
+  const makeButtonWithSVG= function(svg, title) {
     const toReturn = document.createElement("button");
     toReturn.innerHTML += svg;
+    toReturn.title = title;
     return toReturn;
   }
   const SVGContainer = DOM_addAny("div", { "className": "FileQuickOptions" });
-  SVGContainer.appendChild(makeButtonWithSVG(eyeInvisibleSVG));
-  SVGContainer.appendChild(makeButtonWithSVG(eyeVisibleSVG));
-  SVGContainer.appendChild(makeButtonWithSVG(XSVG));
+  SVGContainer.appendChild(makeButtonWithSVG(eyeInvisibleSVG, "Show in 3D View"));
+  SVGContainer.appendChild(makeButtonWithSVG(eyeVisibleSVG, "Hide in 3D View"));
+  SVGContainer.appendChild(makeButtonWithSVG(LocationAdd, "Quick Add (Camera Position)"));
+  SVGContainer.appendChild(makeButtonWithSVG(CameraAdd, "Quick Add (Looking At)"));
+  SVGContainer.appendChild(iconContainer);
+  SVGContainer.appendChild(makeButtonWithSVG(XSVG, "Delete Spawn"));
   const allSVGs = SVGContainer.getElementsByTagName("button");
   //    Make Element Visible (3d view)
   allSVGs[0].classList.add("ThreeJSOnly");
   allSVGs[0].addEventListener('click', (e) => {
-    toggleRenderIndex(0, true);
+    toggleRenderIndex(index, true);
   });
+  allSVGs[0].id = `3DKey_LeftSide_Crossed_${index.toString(10).padStart(2, "0")}`;
   //    Make Element invisible (3d view)
   allSVGs[1].classList.add("ThreeJSOnly");
   allSVGs[1].addEventListener('click', (e) => {
-    toggleRenderIndex(0, false);
+    toggleRenderIndex(index, false);
+  });
+  allSVGs[1].id = `3DKey_LeftSide_Open_${index.toString(10).padStart(2, "0")}`;
+  //    Hide proper eye
+  if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
+    allSVGs[0 + !SpawnVisuals[index].render].style.display = "none";
+  } else {
+    allSVGs[0].style.display = "none";
+  }
+  //    Quick Adds
+  allSVGs[2].classList.add("ThreeJSOnly");
+  allSVGs[3].classList.add("ThreeJSOnly");
+  allSVGs[2].addEventListener('click', (e) => {
+    quickAdd(index);
+  });
+  allSVGs[3].addEventListener('click', (e) => {
+    quickAdd_LookingAt(index);
   });
   //    Delete Element
-  if (index < 12) allSVGs[2].style.display = "none";
-  allSVGs[2].addEventListener('click', (e) => {
+  if (index < 12) allSVGs[4].style.display = "none";
+  allSVGs[4].addEventListener('click', (e) => {
     AllSpawnData.splice(index, 1);
+    if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
+      SpawnVisuals.splice(index, 1);
+      forceRedoLookingAt = true;
+    }
     DisplayAllSpawnDataFromScratch();
   });
 
@@ -442,7 +480,6 @@ function DisplayOneSpawnDataFromScratch(index, expand) {
     const buttonContainer = DOM_addAny("div", { "className": "addNewRow" });
     const buttonAdd = DOM_addAny("button", { "innerText": isLimit ? "Add New Limit" : "Add New Spawn", "className": isLimit ? "AdvancedOnly" : "" });
     buttonAdd.addEventListener('click', (e) => {
-      e.target.blur();
       addNewSpawn_defaults(index);
       refreshSpawnData(index);
     });
@@ -450,14 +487,12 @@ function DisplayOneSpawnDataFromScratch(index, expand) {
     if (!isLimit) {
       const buttonQuickCamera = DOM_addAny("button", { "innerText": "Quick Add (Camera Position)", "className": "ThreeJSOnly" });
       buttonQuickCamera.addEventListener('click', (e) => {
-        e.target.blur();
-        console.warn("DO");
+        quickAdd(index);
       });
       buttonContainer.appendChild(buttonQuickCamera);
       const buttonQuickCollide = DOM_addAny("button", { "innerText": "Quick Add (Looking At)", "className": "ThreeJSOnly" });
       buttonQuickCollide.addEventListener('click', (e) => {
-        e.target.blur();
-        console.warn("DO");
+        quickAdd_LookingAt(index);
       });
       buttonContainer.appendChild(buttonQuickCollide);
     }
@@ -553,7 +588,8 @@ function refreshSpawnData(index, recalculate = true) {
 
   if (recalculate) {
     recalculateFileContents();
-    if (document.getElementById("ThreeJSRenderedCheckMark").checked) makeAllShapesFromScratch();
+    if (document.getElementById("ThreeJSRenderedCheckMark").checked)
+      makeAllShapesFromScratch();
   }
   wasFileChanged = true;
   focusOnElement(lastFocusedPath);
@@ -842,11 +878,19 @@ function DisplayAllSpawnDataFromScratch() {
     OpenedDetails[i] = allDetails[i].open;
   }
 
+  // For 3D viewer (if even present)
+  if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
+    ensureSpawnVisualsIsCorrectSize();
+    makeAllShapesFromScratch();
+    showAllKeysIn3DViewer();
+  }
+
   // remove and add everything again
   const frag = document.createDocumentFragment();
   for (let i = 0; i < AllSpawnData.length; i++) {
-    if (AllSpawnData[i].name.indexOf("Limit") != -1) continue;
-    frag.appendChild(MakeDetailsForAllSpawns(i));
+    if (AllSpawnData[i].name.indexOf("Limit") != -1)
+      continue;
+    frag.appendChild(MakeDetailForASpawn(i));
   }
   document.getElementById("SpawnDetails").replaceChildren(frag);
   recalculateFileContents();
@@ -856,12 +900,6 @@ function DisplayAllSpawnDataFromScratch() {
   for (let i = 0; i < newDetails.length; i++) {
     if (!OpenedDetails[i]) continue;
     newDetails[i].getElementsByTagName("summary")[0].click();
-  }
-
-  // For 3D viewer (if even present)
-  if (document.getElementById("ThreeJSRenderedCheckMark").checked) {
-    document.getElementsByClassName("ThreeJSKey")[8].style.display = (AllSpawnData.length > 12) ? "" : "none";
-    makeAllShapesFromScratch();
   }
 
   focusOnElement(lastFocusedPath);
@@ -1438,14 +1476,8 @@ function updateFilePreview() {
 function initialize3DDisplay() {
   const containerAll = document.getElementById("ThreeJsDisplay");
   document.getElementById("UnloadedThreeJSButton").remove();
-  const allChildren = containerAll.querySelectorAll("*");
-  allChildren.forEach(elem => {
-    elem.style.display = "";
-  });
-  document.getElementsByClassName("ThreeJSKey")[8].style.display = (AllSpawnData.length > 12) ? "" : "none"; // hide custom spawn key if none exists
+  document.getElementById("ThreeJSLoadingText").style.display = "";
 
-  const containerRelevant = document.getElementById("ThreeJSRightBar");
-  
   const moduleScript = document.createElement("script");
   moduleScript.type = "module";
   moduleScript.textContent = `
@@ -1455,12 +1487,12 @@ function initialize3DDisplay() {
     window.PointerLockControls = PointerLockControls;
     window.dispatchEvent(new Event('threejs-module-ready'));
   `;
-  containerRelevant.appendChild(moduleScript);
+  containerAll.appendChild(moduleScript);
 
   window.addEventListener('threejs-module-ready', () => {
     const externalScript = document.createElement("script");
     externalScript.src = "./render.js";
-    containerRelevant.appendChild(externalScript);
+    containerAll.appendChild(externalScript);
 
     document.getElementById("ThreeJsDisplay").ondragover = function (event) { event.preventDefault(); };
     document.getElementById("ThreeJsDisplay").ondrop = function (event) {

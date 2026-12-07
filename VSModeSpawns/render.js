@@ -1,6 +1,6 @@
 // This file redraws everything except the map on a change. Not super optimal but easy to code
 
-// This variable contains all non Map/Terrain info showed to the user
+// Notes:
 //   index 0: On-foot spawn -> Arrow red
 //   index 1: Arwing spawn into -> Arrow Blue
 //   index 2: Landmaster spawn into -> Arrow Green
@@ -14,12 +14,43 @@
 //   index 10: Vehicle Powerup Spawn -> Cylinder Blue
 //   index 11: Crown Spawns -> Cylinder Yellow
 //   index 12+: Custom Spawn -> Cylinder Black
-var AllSpawnedObjects = []
-var Flatten_RawObjects = []
-var renderIndex = [true, true, true, false, true, false, true, false, true, false, true, true, true]
+
+var AllSpawnedObjects = [];
+var AllObjectsToLookAt = [];
+const SpawnVisuals = [
+  { render: true, color: 0xFF0000, scale: [1, 1, 1] }, // on-foot spawn
+  { render: true, color: 0x0000FF, scale: [5, 5, 3] }, // Player as Arwing/Wolfen
+  { render: true, color: 0x00FF00, scale: [5, 5, 2.5] }, // Player as Landmaster
+  { render: false },
+  { render: true, color: 0xFFA500, scale: [5, 5, 2] }, // Vehicle Spawn
+  { render: false },
+  { render: true, color: 0xFF0000, scale: [1, 1.2, 1] }, // On-foot weapon
+  { render: false },
+  { render: true, color: 0x00FF00, scale: [1.5, 1, 1.5] }, // On-foot Power up
+  { render: false },
+  { render: true, color: 0x0000FF, scale: [5, 1, 5] }, // Vehicle Power up
+  { render: true, color: 0xFFFF00, scale: [1, 0.5, 1] }, // Crown Spawn
+  { render: true, color: 0x202020, scale: [2, 2, 2] }, // Custom Spawn
+]
+function ensureSpawnVisualsIsCorrectSize() {
+  SpawnVisuals.splice(AllSpawnData.length);
+  while (SpawnVisuals.length < AllSpawnData.length) {
+    SpawnVisuals.push({
+      render: true,
+      color: 0x202020,
+      scale: [2, 2, 2]
+    });
+  }
+}
 function toggleRenderIndex(index, checked) {
-  renderIndex[index] = checked;
+  SpawnVisuals[index].render = checked;
   makeAllShapesFromScratch();
+
+  // update on screen info for rendering
+  const strHelp = index.toString(10).padStart(2, "0");
+  document.getElementById(`3DKey_LeftSide_Open_${strHelp}`).style.display = checked ? "" : "none";
+  document.getElementById(`3DKey_LeftSide_Crossed_${strHelp}`).style.display = !checked ? "" : "none";
+  document.getElementById(`3DKey_${strHelp}`).checked = checked;
 }
 
 var currentMap = null;
@@ -27,28 +58,17 @@ var scene = null;
 var renderer = null;
 var camera = null;
 var controls = null;
+var gridHelper = null;
 var isLoadingMap = false;
+var forceRedoLookingAt = true;
 var resizeTimeout = resizeTimeout = setTimeout(() => {}, 10);
 
-function resetCamera() {
-  camera.position.set(0, 75, 100);
-  camera.lookAt(new THREE.Vector3(0, 0, 0));
-}
-function setCamera(x, y, z, yaw) {
-  camera.position.set(x, y+2, z);
-  if (yaw >= 0) {
-    camera.rotation.order = "YXZ";
-    camera.rotation.y = Math.PI + (2*Math.PI - THREE.MathUtils.degToRad(yaw));
-    camera.rotation.x = 0;
-    camera.rotation.z = 0;
-  }
-}
 // Handle window resize. The ThreeJS window kept on messing with the website layout and this strange solution is what I got to work
 function resizeThreeJSHandler() {
   renderer.setSize(0, 0, true);
   clearTimeout(resizeTimeout);
   resizeTimeout = setTimeout(() => {
-    const container = document.getElementById('ThreeJSRightBar');
+    const container = document.getElementById('ThreeJsDisplay');
     const width = container.getBoundingClientRect().width;
     const height = container.getBoundingClientRect().height;
     camera.aspect = width / height;
@@ -57,9 +77,7 @@ function resizeThreeJSHandler() {
   }, 250);
 }
 function makeThreeJSWindow() {
-  const container = document.getElementById('ThreeJSRightBar');
-  const container_pTag = container.getElementsByTagName("p");
-
+  const container = document.getElementById('ThreeJsDisplay');
   scene = new THREE.Scene();
 
   camera = new THREE.PerspectiveCamera(75, container.getBoundingClientRect().width / container.getBoundingClientRect().height, 0.1, 100000);
@@ -67,7 +85,7 @@ function makeThreeJSWindow() {
 
   renderer = new THREE.WebGLRenderer();
   renderer.setSize(container.getBoundingClientRect().width, container.getBoundingClientRect().height, false);
-  container.appendChild(renderer.domElement);
+  container.prepend(renderer.domElement);
 
   controls = new PointerLockControls(camera, document.body);
   renderer.domElement.addEventListener('click', () => { controls.lock(); });
@@ -86,7 +104,7 @@ function makeThreeJSWindow() {
   // Have basic map of just a grid
   const size = 600;
   const divisions = 600;
-  const gridHelper = new THREE.GridHelper(size, divisions, 0xffffff, 0x555555);
+  gridHelper = new THREE.GridHelper(size, divisions, 0xffffff, 0x555555);
   gridHelper.renderOrder = 0;
   gridHelper.material.depthTest = false;
   scene.add(gridHelper);
@@ -97,7 +115,9 @@ function makeThreeJSWindow() {
   const animate = () => {
     if (!firstFrameRendered) {
       firstFrameRendered = true;
+      ensureSpawnVisualsIsCorrectSize();
       makeAllShapesFromScratch();
+      showAllKeysIn3DViewer();
       document.getElementById("ThreeJSRenderedCheckMark").checked = true;
     }
 
@@ -136,49 +156,56 @@ function makeThreeJSWindow() {
 
     renderer.render(scene, camera);
 
-    const moved = !camera.position.equals(prevCameraPosition);
-    const rotated = !camera.rotation.equals(prevCameraRotation);
+    const moved = forceRedoLookingAt || !camera.position.equals(prevCameraPosition);
+    const rotated = forceRedoLookingAt || !camera.rotation.equals(prevCameraRotation);
 
     prevCameraPosition.copy(camera.position);
     prevCameraRotation.copy(camera.rotation);
 
     if (!moved && !rotated) { return; }
+    forceRedoLookingAt = false;
 
     // update text with camera position and angle.
-    container_pTag[1].textContent = "Position: (" + camera.position.x.toFixed(2) + ", " + camera.position.y.toFixed(2) + ", " +  camera.position.z.toFixed(2) + ")";
-    container_pTag[1].appendChild(document.createElement("br"));
+    const positionInput = document.getElementById("CameraPositionInput");
+    positionInput.value = "(" + camera.position.x.toFixed(2) + ", " + camera.position.y.toFixed(2) + ", " +  camera.position.z.toFixed(2) + ")";
     
-    
+    const angleInput = document.getElementById("CameraAngleInput");
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
     let yaw = Math.atan2(dir.x, dir.z) * 180 / Math.PI;
     yaw *= -1;
     if (yaw < 0) yaw = 360 - (yaw*-1);
-    container_pTag[1].appendChild(document.createTextNode("Angle: " + (yaw).toFixed(2)));
+    angleInput.value = (yaw).toFixed(2);
 
     // there is definitely a better way to tell you what you looked at but I want to get this done already
     const raycaster = new THREE.Raycaster();
     const cameraDirection = new THREE.Vector3();
     camera.getWorldDirection(cameraDirection);
     raycaster.set(camera.position, cameraDirection);
-    const objectsToTest = Flatten_RawObjects; 
-    const intersects = raycaster.intersectObjects(objectsToTest, true);
-    let allSpawnsTouched = "";
-    for (let i = 0; i < AllSpawnedObjects.length; i++) {
-      for (let j = 0; j < AllSpawnedObjects[i].length; j++) {
-        for (let k = 0; k < intersects.length; k++) {
-          if (intersects[k].object == AllSpawnedObjects[i][j][2]) {
-            allSpawnsTouched += " '" + AllSpawnData[i].name + " - " + (j+1) + "'";
-            break;
-          }
-        }
+    const intersects = raycaster.intersectObjects(AllObjectsToLookAt, true);
+    const sortedIntersects = [...intersects].sort((a, b) => {
+      const [a1, a2] = a.object.name.split("_").map(Number);
+      const [b1, b2] = b.object.name.split("_").map(Number);
+      return (a1 - b1) || (a2 - b2);
+    });
+    const frag = document.createDocumentFragment();
+    const found = {}
+    for (let i = 0; i < sortedIntersects.length; i++) {
+      const name = sortedIntersects[i].object.name;
+      const indexBoth = name.split("_");
+      if (found[name]) continue;
+      found[name] = true;
+      
+      if (i != 0) {
+        frag.appendChild(document.createElement("br"));
       }
+      frag.appendChild(document.createTextNode(`${AllSpawnData[indexBoth[0]].name}: ${parseInt(indexBoth[1])+1}`));
     }
 
-    if (allSpawnsTouched == "") {
-      container_pTag[2].innerText = "Looking at no spawns";
+    if (sortedIntersects.length == 0) {
+      document.getElementById("LookingAtThreeJSText").innerText = "Looking at no spawns";
     } else {
-      container_pTag[2].innerText = "Looking at:" + allSpawnsTouched;
+      document.getElementById("LookingAtThreeJSText").replaceChildren(frag);
     }
   };
   animate();
@@ -192,14 +219,16 @@ function makeThreeJSWindow() {
   resizeObserver.observe(element);
 }
 
-function makeCylinder(meshColor, x, y, z, scale) {
+// ------------------ Make Shapes ----------------------
+
+function makeCylinder(name, meshColor, x, y, z, scale) {
   // Create the cylinder
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16);
   const material = new THREE.MeshStandardMaterial({ color: meshColor });
   const cylinder = new THREE.Mesh(geometry, material);
   cylinder.position.set(x, y, z);
   cylinder.scale.set(1 * scale[0], 1 * scale[1], 1 * scale[2]);
-  scene.add(cylinder);
+  cylinder.name = name;
 
   // Add an always-visible outline
   const edges = new THREE.EdgesGeometry(geometry);
@@ -213,30 +242,13 @@ function makeCylinder(meshColor, x, y, z, scale) {
   outline.position.copy(cylinder.position);
   outline.scale.copy(cylinder.scale);
   outline.renderOrder = 999;
+
+  scene.add(cylinder);
   scene.add(outline);
-
-  // --- Function to move the shape ---
-  function move(x, y, z) {
-    cylinder.position.set(x, y, z);
-    outline.position.copy(cylinder.position);
-  }
-
-  // --- Function to clean up ---
-  function cleanup() {
-    scene.remove(cylinder);
-    scene.remove(outline);
-
-    geometry.dispose();
-    material.dispose();
-    edges.dispose();
-    lineMaterial.dispose();
-  }
-
-  Flatten_RawObjects.push(cylinder);
-  return [ move, cleanup, cylinder ];
+  return [ cylinder, outline ];
 }
 
-function makeArrow(meshColor, x, y, z, angle, scale) {
+function makeArrow(name, meshColor, x, y, z, angle, scale) {
   const arrowShape = new THREE.Shape();
   arrowShape.moveTo(0, 0);
   arrowShape.lineTo(2, 0);
@@ -252,16 +264,12 @@ function makeArrow(meshColor, x, y, z, angle, scale) {
   };
 
   const geometry = new THREE.ExtrudeGeometry(arrowShape, extrudeSettings);
+  geometry.center();
 
-  const material = new THREE.MeshBasicMaterial({
-    color: meshColor,
-    side: THREE.DoubleSide
-  });
+  const material = new THREE.MeshBasicMaterial({ color: meshColor });
 
   const arrowMesh = new THREE.Mesh(geometry, material);
-
-  scene.add(arrowMesh);
-  geometry.center();
+  arrowMesh.name = name;
   arrowMesh.scale.set(0.5 * scale[0], 0.5 * scale[1], 0.5 * scale[2]);
   arrowMesh.rotation.x = Math.PI / 2;
   arrowMesh.position.set(x, y, z);
@@ -274,77 +282,114 @@ function makeArrow(meshColor, x, y, z, angle, scale) {
     depthTest: false,
     transparent: true
   });
+
   const outline = new THREE.LineSegments(edges, outlineMaterial);
   outline.position.copy(arrowMesh.position);
   outline.rotation.copy(arrowMesh.rotation);
   outline.scale.copy(arrowMesh.scale);
   outline.renderOrder = 999;
+
+  // Flatten_RawObjects.push(arrowMesh);
+  scene.add(arrowMesh);
   scene.add(outline);
-
-  // --- Function to move the shape ---
-  function move(x, y, z, angle) {
-    arrowMesh.position.set(x, y, z);
-    arrowMesh.rotation.z = (angle + 90) * Math.PI / 180;
-    outline.position.copy(cylinder.position);
-    outline.rotation.copy(arrowMesh.rotation);
-  }
-
-  // --- Function to clean up ---
-  function cleanup() {
-    scene.remove(arrowMesh);
-    scene.remove(outline);
-
-    geometry.dispose();
-    material.dispose();
-    edges.dispose();
-    outlineMaterial.dispose();
-  }
-
-  Flatten_RawObjects.push(arrowMesh);
-  return [ move, cleanup, arrowMesh ];
+  return [ arrowMesh, outline ];
 }
 
 function makeAllShapesFromScratch() {
   for (let i = 0; i < AllSpawnedObjects.length; i++) {
-    for (let j = 0; j < AllSpawnedObjects[i].length; j++) {
-      AllSpawnedObjects[i][j][1](); // calls cleanup function
-    }
+    disposeMesh(AllSpawnedObjects[i]);
   }
   AllSpawnedObjects = [];
-  Flatten_RawObjects = [];
+  AllObjectsToLookAt = [];
 
   for (let i = 0; i < AllSpawnData.length; i++) {
-    AllSpawnedObjects.push([]);
-    if (!renderIndex[Math.min(i, renderIndex.length-1)]) continue; // Don't make shape for spawn limits
+    if (!SpawnVisuals[i].render) continue; // Don't make shape for spawn limits
 
     for (let j = 0; j < AllSpawnData[i].spawns.length; j++) {
-      let colorForShape = 0;
-      let scale = [1, 1, 1]
-      switch (i) {
-        case 0: colorForShape = 0xFF0000; scale = [1, 1, 1]; break; // on-foot spawn
-        case 1: colorForShape = 0x0000FF; scale = [5, 5, 3]; break; // Player as Arwing/Wolfen
-        case 2: colorForShape = 0x00FF00; scale = [5, 5, 2.5]; break; // Player as Landmaster
-        case 4: colorForShape = 0xFFA500; scale = [5, 5, 2]; break; // Vehicle Spawn
-        case 6: colorForShape = 0xFF0000; scale = [1, 1.2, 1]; break; // On-foot weapon
-        case 8: colorForShape = 0x00FF00; scale = [1.5, 1, 1.5]; break; // On-foot Power up
-        case 10: colorForShape = 0x0000FF; scale = [5, 1, 5]; break; // Vehicle Power up
-        case 11: colorForShape = 0xFFFF00; scale = [1, 0.5, 1]; break; // Crown Spawn
-        default: colorForShape = 0x202020; scale = [2, 2, 2]; break; // custom spawn
-      }
+      const data = SpawnVisuals[i];
+      if (!data) continue;
+      const { _render, color, scale } = data;
 
       switch (i) {
         case 0:
         case 1:
         case 2:
-        case 4:
-          AllSpawnedObjects[i].push(makeArrow(colorForShape, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, AllSpawnData[i].spawns[j].angle, scale));
+        case 4: {
+          const objects = makeArrow(`${i}_${j}`, color, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, AllSpawnData[i].spawns[j].angle, scale);
+          AllSpawnedObjects.push(objects[0]);
+          AllSpawnedObjects.push(objects[1]);
+          AllObjectsToLookAt.push(objects[0]);
           break;
-        default:
-          AllSpawnedObjects[i].push(makeCylinder(colorForShape, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, scale));
+        } default: {
+          const objects = makeCylinder(`${i}_${j}`, color, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, scale);
+          AllSpawnedObjects.push(objects[0]);
+          AllSpawnedObjects.push(objects[1]);
+          AllObjectsToLookAt.push(objects[0]);
           break;
+        }
       }
     }
   }
+}
+
+/* ------------------------ legend/icons on top left ------------------------- */
+
+function showAllKeysIn3DViewer() {
+  const frag = document.createDocumentFragment();
+
+  for (let i = 0; i < AllSpawnData.length; i++) {
+    const spawn = AllSpawnData[i];
+    const key = `3DKey_${i.toString(10).padStart(2, "0")}`;
+    const isArrowIcon = spawn.type.includes("Player") || spawn.type.includes("Vehicle");
+    if (spawn.type == "Spawn Limit") continue;
+
+    const divParent = document.createElement("div");
+    divParent.classList.add("ThreeJSKey");
+
+    divParent.appendChild(DOM_addAny("input", {
+      "type": "checkbox",
+      "id": key,
+      "name": key,
+      "onchange": (e) => { toggleRenderIndex(i, e.target.checked); },
+      "checked": SpawnVisuals[i].render
+    }));
+
+    const iconColor = `#${SpawnVisuals[i].color.toString(16).padStart(6, '0')}`;
+    const iconContainer = DOM_addAny("span", { "className": "ThreeJSIconOutline" });
+    const icon = document.createElement("label");
+    icon.htmlFor = key;
+    icon.classList.add(isArrowIcon ? "arrow" : "circle" );
+    icon.style.background = iconColor;
+    iconContainer.appendChild(icon);
+    divParent.appendChild(iconContainer);
+
+    const leftSideIcon = document.getElementById(`3DKey_LeftSide_Icon_${i.toString(10).padStart(2, "0")}`);
+    if (leftSideIcon)
+      leftSideIcon.style.background = iconColor;
+
+
+    divParent.appendChild(DOM_addAny("label", {
+      "htmlFor": key,
+      "innerText": spawn.name
+    }));
+
+    const colorChangeHandler = function(e) {
+      SpawnVisuals[i].color = parseInt(e.target.value.replaceAll("#",""), 16)
+      icon.style.background = e.target.value;
+      document.getElementById(`3DKey_LeftSide_Icon_${i.toString(10).padStart(2, "0")}`).style.background = e.target.value;
+      makeAllShapesFromScratch();
+    }
+    divParent.appendChild(DOM_addAny("input", {
+      "type": "color",
+      "id": `${key}_color`,
+      "value": `#${SpawnVisuals[i].color.toString(16).padStart(6, '0')}`,
+      "onchange": (e) => { colorChangeHandler(e); }
+    }));
+
+    frag.appendChild(divParent);
+  }
+
+  document.getElementById("ThreeJSKeysGrid").replaceChildren(frag);
 }
 
 /* ------------------------------- Loading user files (thanks chatGPT) ------------------------- */
@@ -376,10 +421,66 @@ async function ChangeMapLoadedFile(file) {
 
 /* -------------------- Other ------------------- */
 
-function quickAdd(index) {
-  let x = parseFloat(camera.position.x.toFixed(2));
-  let y = parseFloat((camera.position.y - 2).toFixed(2));
-  let z = parseFloat(camera.position.z.toFixed(2));
+function LookAtHandler(index_SpawnType, index_SpawnNumber) {
+  // move camera to ~100 unites of spawn if too far
+  let newPos = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
+  const target = new THREE.Vector3(newPos.x_pos, newPos.y_pos, newPos.z_pos);
+  const distance = camera.position.distanceTo(target);
+  if (distance > 100) {
+    const dir = camera.position.clone().sub(target).normalize();
+    camera.position.copy(target).addScaledVector(dir, 100);
+  }
+
+  // rotate camera
+  camera.lookAt(new THREE.Vector3(newPos.x_pos, newPos.y_pos, newPos.z_pos));
+}
+
+function resetCamera() {
+  camera.position.set(0, 75, 100);
+  camera.lookAt(new THREE.Vector3(0, 0, 0));
+}
+
+function disposeMesh(mesh) {
+  if (mesh.geometry) {
+    mesh.geometry.dispose();
+  }
+  if (mesh.material) {
+    if (Array.isArray(mesh.material)) {
+      mesh.material.forEach(m => m.dispose());
+    } else {
+      mesh.material.dispose();
+    }
+  }
+  scene.remove(mesh);
+  mesh.geometry = null;
+  mesh.material = null;
+}
+
+function CameraPositionChange(str) {
+  const values = str.match(/-?\d+(\.\d+)?/g).map(Number);
+  const curPos = camera.position;
+  const newX = values.length > 0 ? values[0] : curPos.x;
+  const newY = values.length > 1 ? values[1] : curPos.y;
+  const newZ = values.length > 2 ? values[2] : curPos.z;
+  camera.position.set(newX, newY, newZ);
+}
+
+function CameraAngleChange(str) {
+  const match = str.match(/-?\d+(\.\d+)?/);
+  const yaw = match ? Number(match[0]) : 0;
+
+  camera.rotation.set(
+    camera.rotation.x,
+    THREE.MathUtils.degToRad(180 - yaw),
+    camera.rotation.z,
+    "YXZ"
+  );
+}
+
+function quickAdd(index, position = undefined) {
+  let x = parseFloat(position ? position.x : camera.position.x);
+  let y = parseFloat(position ? position.y : camera.position.y);
+  let z = parseFloat(position ? position.z : camera.position.z);
     
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
@@ -399,6 +500,36 @@ function quickAdd(index) {
     AllSpawnData[index].spawns[newSpawnIndex].angle = angle;
   }
   refreshSpawnData(index);
+}
+
+function quickAdd_LookingAt(index) {
+  camera.updateMatrixWorld(true);
+
+  // Straight ray from the camera, along its forward direction
+  const origin = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  camera.getWorldPosition(origin);
+  camera.getWorldDirection(direction);
+  const raycaster = new THREE.Raycaster(origin, direction);
+
+  // Check if looking at map
+  if (currentMap) {
+    const hits = raycaster.intersectObject(currentMap, true);
+    if (hits.length > 0) {
+      quickAdd(index, hits[0].point.clone());
+      return;
+    }
+  }
+
+  // check if looking at y=0 plane (where objects spawn if no collision, and matches grid on ground)
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const planeHit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, planeHit)) {
+    quickAdd(index, planeHit);
+    return;
+  }
+
+  alert("You aren't looking at anything where a spawn can be added. Move the camera and point it elsewhere (preferably downward).")
 }
 
 /* -------------------- Export Scene ------------ */
