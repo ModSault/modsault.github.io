@@ -61,20 +61,15 @@ var controls = null;
 var gridHelper = null;
 var isLoadingMap = false;
 var forceRedoLookingAt = true;
-var resizeTimeout = resizeTimeout = setTimeout(() => {}, 10);
 
-// Handle window resize. The ThreeJS window kept on messing with the website layout and this strange solution is what I got to work
+// Handle window resize
 function resizeThreeJSHandler() {
-  renderer.setSize(0, 0, true);
-  clearTimeout(resizeTimeout);
-  resizeTimeout = setTimeout(() => {
-    const container = document.getElementById('ThreeJsDisplay');
-    const width = container.getBoundingClientRect().width;
-    const height = container.getBoundingClientRect().height;
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, true);
-  }, 250);
+  const container = document.getElementById('ThreeJsDisplay');
+  const width = container.getBoundingClientRect().width;
+  const height = container.getBoundingClientRect().height;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width, height, true);
 }
 function makeThreeJSWindow() {
   const container = document.getElementById('ThreeJsDisplay');
