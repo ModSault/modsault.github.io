@@ -180,7 +180,7 @@ summary {
     text-align: center;
 }
 .gridOfSpawnInfoGeneric p { margin: 0; }
-.gridOfSpawnInfoGeneric > * {
+.gridOfSpawnInfoGeneric > *, #ThreeJSCurrentSpawnInfo_Grid > * {
     display: flex;
     flex-direction: column;
     border-bottom: var(--table-border-color) 1px solid;
@@ -394,7 +394,9 @@ summary {
     text-align: left;
     left: 15px;
     top: 15px;
+    font-size: 18px;
 }
+#CameraSensitivity { width: 80px; }
 #ThreeJsDisplay .ThreeJSHud:nth-child(4) { /* Top Middle */
     text-align: center;
     top: 0;
@@ -406,7 +408,11 @@ summary {
     text-align: right;
     right: 15px;
     top: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
 }
+#CameraPositionInput, #CameraAngleInput { width: 200px; }
 #ThreeJsDisplay .ThreeJSHud:nth-child(6) { /* Bottom left */
     text-align: left;
     left: 15px;
@@ -433,6 +439,12 @@ summary {
     height: 5px;
     background: white;
     border-radius: 50%;
+    pointer-events: none;
+}
+#ThreeJsDisplay .ThreeJSHud:nth-child(9) { /* Bottom Right */
+    text-align: right;
+    bottom: 15px;
+    right: 15px;
 }
 #ThreeJSKeysGrid {
     display: flex;
@@ -470,3 +482,21 @@ summary {
     margin: 0 5px;
     clip-path: circle(50% at 50% 50%);
 }
+
+#ThreeJSCurrentSpawnInfo > p {
+    font-size: 19px;
+}
+#ThreeJSCurrentSpawnInfo_DeleteButton {
+    background-color: var(--red-button);
+    margin-top: 10px;
+}
+#ThreeJSCurrentSpawnInfo_Grid {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+}
+#ThreeJSCurrentSpawnInfo_Grid input, #ThreeJSCurrentSpawnInfo_Grid select {
+    width: 200px;
+    font-size: 18px;
+}
+#ThreeJSCurrentSpawnInfo_Grid > *:nth-child(-n+2) { border-top: var(--table-border-color) 1px solid; }
+#ThreeJSCurrentSpawnInfo_Grid > *:nth-child(2n+1) { border-left: var(--table-border-color) 1px solid; }

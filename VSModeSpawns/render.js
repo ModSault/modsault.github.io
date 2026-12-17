@@ -15,8 +15,10 @@
 //   index 11: Crown Spawns -> Cylinder Yellow
 //   index 12+: Custom Spawn -> Cylinder Black
 
-var AllSpawnedObjects = [];
-var AllObjectsToLookAt = [];
+var arrowsIndex = [-1, -1];
+var AllSpawnedObjects = []; // contains all objects in the scene to delete/remove
+var AllArrowObjects = []; // contains arrows when clicking on an element
+var AllObjectsToLookAt = []; // contains objects you can look at and click at
 const SpawnVisuals = [
   { render: true, color: 0xFF0000, scale: [1, 1, 1] }, // on-foot spawn
   { render: true, color: 0x0000FF, scale: [5, 5, 3] }, // Player as Arwing/Wolfen
@@ -55,54 +57,255 @@ function toggleRenderIndex(index, checked) {
 
 var currentMap = null;
 var scene = null;
-var renderer = null;
 var camera = null;
 var controls = null;
 var gridHelper = null;
 var isLoadingMap = false;
 var forceRedoLookingAt = true;
 
-// Handle window resize
-function resizeThreeJSHandler() {
-  const container = document.getElementById('ThreeJsDisplay');
-  const width = container.getBoundingClientRect().width;
-  const height = container.getBoundingClientRect().height;
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(width, height, true);
-}
 function makeThreeJSWindow() {
   const container = document.getElementById('ThreeJsDisplay');
-  scene = new THREE.Scene();
-
-  camera = new THREE.PerspectiveCamera(75, container.getBoundingClientRect().width / container.getBoundingClientRect().height, 0.1, 100000);
-  resetCamera();
-
-  renderer = new THREE.WebGLRenderer();
-  renderer.setSize(container.getBoundingClientRect().width, container.getBoundingClientRect().height, false);
-  container.prepend(renderer.domElement);
-
-  controls = new PointerLockControls(camera, document.body);
-  renderer.domElement.addEventListener('click', () => { controls.lock(); });
   const keys = {};
-  document.addEventListener('keydown', (event) => {
-    if (controls.isLocked) {
-      event.preventDefault();
-      keys[event.code] = true;
+
+  // function setup
+  const resizeThreeJSHandler = function(renderer) {
+    const container = document.getElementById('ThreeJsDisplay');
+    const width = container.getBoundingClientRect().width;
+    const height = container.getBoundingClientRect().height;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, true);
+  }
+  const setup_camera = function() {
+    camera = new THREE.PerspectiveCamera(75, container.getBoundingClientRect().width / container.getBoundingClientRect().height, 0.1, 100000);
+    resetCamera();
+  }
+  const setup_renderer = function() {
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(container.getBoundingClientRect().width, container.getBoundingClientRect().height, false);
+    container.prepend(renderer.domElement);
+    return renderer;
+  }
+  const setup_rightClickLock = function(controls) {
+    // change how right click works
+    renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 2)
+        controls.lock();
+    });
+    document.addEventListener('mouseup', (e) => {
+      if (e.button === 2 && controls.isLocked)
+        controls.unlock();
+    });
+
+    // Prevent large jumps in camera
+    let ignoreNextMove = false;
+    controls.addEventListener('lock', () => { ignoreNextMove = true; });
+    document.addEventListener('mousemove', (e) => {
+      if (!controls.isLocked) return;
+
+      const spike = (Math.pow(e.movementX, 2) + Math.pow(e.movementY, 2)) > Math.pow(150, 2);
+      if (ignoreNextMove || spike) {
+        ignoreNextMove = false;
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  const setup_leftClickSpawns = function(renderer) {
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return; // left click only
+
+      const pointer = new THREE.Vector2();
+      if (controls.isLocked) {
+        pointer.set(0, 0);
+      } else {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(AllObjectsToLookAt, true);
+      if (hits.length == 0) {
+        const hits = raycaster.intersectObjects(AllArrowObjects, true);
+        if (hits.length == 0) {
+          arrowsIndex[0] = -1;
+          arrowsIndex[1] = -1;
+          clearArrows();
+        }
+        return;
+      }
+
+      const hit = hits[0];
+      const name = hit.object.name;
+      const indexBoth = name.split("_").map(Number);
+      arrowsIndex[0] = indexBoth[0];
+      arrowsIndex[1] = indexBoth[1];
+      makeAxisArrowAppear();
+      updateBottomRight3DView();
+    });
+  }
+  const setup_mouseMoveArrow = function(renderer) {
+    let isDragging = false;
+    let direction = "w";
+    let initialDistanceOfClick = -1;
+
+    const determinePositionOfClick = function(e) {
+      const pointer = new THREE.Vector2();
+      if (controls.isLocked) {
+        pointer.set(0, 0);
+      } else {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(pointer, camera);
+
+      const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
+      const position = new THREE.Vector3(spawnData.x_pos, spawnData.y_pos, spawnData.z_pos);
+
+      // axis vector for the clicked arrow
+      const axisDir = new THREE.Vector3(
+        direction === "x" ? 1 : 0,
+        direction === "y" ? 1 : 0,
+        direction === "z" ? 1 : 0
+      );
+      const camDir = camera.getWorldDirection(new THREE.Vector3());
+      const normal = camDir.clone()
+        .sub(axisDir.clone().multiplyScalar(camDir.dot(axisDir)))
+        .normalize();
+      const dragPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, position);
+
+      // point of intersection of the mouse ray with the plane
+      const intersectPoint = new THREE.Vector3();
+      raycaster.ray.intersectPlane(dragPlane, intersectPoint);
+
+      return intersectPoint.clone().sub(position).dot(axisDir);
     }
-  });
-  document.addEventListener('keyup', (event) => { keys[event.code] = false; });
 
-  const light = new THREE.PointLight( 0xffffffff, 3, 0, 0.1 );
-  scene.add( light );
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return; // left click only
+      if (AllArrowObjects.length == 0) return; // no arrow to drag
 
-  // Have basic map of just a grid
-  const size = 600;
-  const divisions = 600;
-  gridHelper = new THREE.GridHelper(size, divisions, 0xffffff, 0x555555);
-  gridHelper.renderOrder = 0;
-  gridHelper.material.depthTest = false;
-  scene.add(gridHelper);
+      const pointer = new THREE.Vector2();
+      if (controls.isLocked) {
+        pointer.set(0, 0);
+      } else {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(AllArrowObjects, true);
+      if (hits.length == 0) return;
+
+      const hit = hits[0];
+      const name = hit.object.name;
+      direction = name.split("_")[2]; // x, y, z
+      isDragging = true;
+      initialDistanceOfClick = determinePositionOfClick(e);
+
+      e.stopImmediatePropagation();
+    }, true);
+
+    renderer.domElement.addEventListener('mouseup', (e) => {
+      if (isDragging) {
+        const deltaPosition = determinePositionOfClick(e) - initialDistanceOfClick;
+        const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
+        const position = {
+          "x": spawnData.x_pos + (direction == "x" ? deltaPosition : 0),
+          "y": spawnData.y_pos + (direction == "y" ? deltaPosition : 0),
+          "z": spawnData.z_pos + (direction == "z" ? deltaPosition : 0)
+        };
+        spawnData.x_pos = position.x;
+        spawnData.y_pos = position.y;
+        spawnData.z_pos = position.z;
+
+        refreshSpawnData(arrowsIndex[0]);
+      }
+      isDragging = false;
+    });
+
+    renderer.domElement.addEventListener('mousemove', (e) => {
+      if (isDragging) {
+        const deltaPosition = determinePositionOfClick(e) - initialDistanceOfClick;
+
+        const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
+        const position = new THREE.Vector3(
+          spawnData.x_pos + (direction == "x" ? deltaPosition : 0),
+          spawnData.y_pos + (direction == "y" ? deltaPosition : 0),
+          spawnData.z_pos + (direction == "z" ? deltaPosition : 0)
+        );
+
+        const nameStart = `${arrowsIndex[0]}_${arrowsIndex[1]}`;
+        const names = [ '', '_x', '_y', '_z' ];
+        for (const cur of names) {
+          const obj = scene.getObjectByName(`${nameStart}${cur}`);
+          obj.position.copy(position);
+        }
+        forceRedoLookingAt = true;
+      }
+    });
+  }
+  const setup_focusingRenderer = function(renderer) {
+    let isFocused = false;
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.style.outline = 'none';
+    renderer.domElement.addEventListener('focus', () => { isFocused = true; });
+    renderer.domElement.addEventListener('blur', () => { isFocused = false; })
+    document.addEventListener('keydown', (event) => {
+      if (isFocused) {
+        event.preventDefault();
+        keys[event.code] = true;
+      }
+    });
+    document.addEventListener('keyup', (event) => { keys[event.code] = undefined; });
+    window.addEventListener('blur', () => {
+      isFocused = false;
+      for (const k in keys)
+        keys[k] = undefined;
+    });
+  }
+  const setup_light = function() {
+    const light = new THREE.PointLight( 0xffffffff, 3, 0, 0.1 );
+    scene.add( light );
+    return light;
+  }
+  const setup_baseGrid = function() {
+    // Have basic map of just a grid
+    const size = 600;
+    const divisions = 600;
+    gridHelper = new THREE.GridHelper(size, divisions, 0xffffff, 0x555555);
+    gridHelper.renderOrder = 0;
+    gridHelper.material.depthTest = false;
+    scene.add(gridHelper);
+  }
+  const setup_resize = function(renderer) {
+    window.addEventListener('resize', () => { resizeThreeJSHandler(renderer); });
+    const element = document.getElementById("ThreeJsDisplay");
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (let _ of entries) { resizeThreeJSHandler(renderer); }
+    });
+    resizeObserver.observe(element);
+  }
+
+  // ------------------ mainline ------------------
+  scene = new THREE.Scene();
+  setup_camera();
+  const renderer = setup_renderer();
+  controls = new PointerLockControls(camera, renderer.domElement);
+  setup_rightClickLock(controls);
+  setup_leftClickSpawns(renderer);
+  setup_mouseMoveArrow(renderer);
+  setup_focusingRenderer(renderer);
+  const light = setup_light();
+  setup_baseGrid();
+  setup_resize(renderer);
 
   let firstFrameRendered = false;
   let prevCameraPosition = new THREE.Vector3();
@@ -126,6 +329,7 @@ function makeThreeJSWindow() {
     const direction = new THREE.Vector3();
     if (keys['ShiftLeft'] || keys['ShiftRight']) moveSpeed = 3;
     if (keys['KeyV']) moveSpeed = 20;
+    if (keys['KeyC']) moveSpeed = 0.25;
     if (keys['KeyW']) direction.z += moveSpeed;
     if (keys['KeyS']) direction.z -= moveSpeed;
     if (keys['KeyA']) direction.x -= moveSpeed;
@@ -204,15 +408,187 @@ function makeThreeJSWindow() {
     }
   };
   animate();
-
-  // resize callers
-  window.addEventListener('resize', () => { resizeThreeJSHandler(); });
-  const element = document.getElementById("ThreeJsDisplay");
-  const resizeObserver = new ResizeObserver((entries) => {
-    for (let _ of entries) { resizeThreeJSHandler(); }
-  });
-  resizeObserver.observe(element);
 }
+
+// --------------- Show spawn info on bottom right of 3D view ------------------
+
+function deleteSelectedSpawn() {
+  if (arrowsIndex[0] == -1 || arrowsIndex[1] == -1)
+    return;
+
+  AllSpawnData[arrowsIndex[0]].spawns.splice(arrowsIndex[1], 1);
+  refreshSpawnData(arrowsIndex[0]);
+
+  arrowsIndex[0] = -1;
+  arrowsIndex[1] = -1;
+  makeAxisArrowAppear();
+  updateBottomRight3DView();
+  forceRedoLookingAt = true;
+}
+
+function updateBottomRight3DView() {
+  const parentContainer = document.getElementById("ThreeJSCurrentSpawnInfo");
+  if (arrowsIndex[0] == -1 || arrowsIndex[1] == -1) {
+    parentContainer.style.display = "none";
+    return;
+  }
+
+  const spawnData = AllSpawnData[arrowsIndex[0]];
+  parentContainer.style.display = "";
+  parentContainer.getElementsByTagName("p")[0].innerText = `${spawnData.name}: ${parseInt(arrowsIndex[1])+1}`;
+
+  const grid = document.getElementById("ThreeJSCurrentSpawnInfo_Grid");
+  const frag = document.createDocumentFragment();
+
+
+  frag.appendChild(DOM_addAny("p", { "innerText": "X Position" }));
+  frag.appendChild(makePositionElements(spawnData.spawns[arrowsIndex[1]].x_pos, arrowsIndex[0], arrowsIndex[1], "x_pos"));
+  frag.appendChild(DOM_addAny("p", { "innerText": "Y Position" }));
+  frag.appendChild(makePositionElements(spawnData.spawns[arrowsIndex[1]].y_pos, arrowsIndex[0], arrowsIndex[1], "y_pos"));
+  frag.appendChild(DOM_addAny("p", { "innerText": "Z Position" }));
+  frag.appendChild(makePositionElements(spawnData.spawns[arrowsIndex[1]].z_pos, arrowsIndex[0], arrowsIndex[1], "z_pos"));
+
+  switch (spawnData.type) {
+    case "Player Spawn": {
+      frag.appendChild(DOM_addAny("p", { "innerText": "Unused Two Bytes", "className": "AdvancedOnly" }));
+      const divForUnused2Bytes = document.createElement("div");
+      divForUnused2Bytes.className = "AdvancedOnly";
+      divForUnused2Bytes.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].unused_2_bytes, -32768, 65535, 1, arrowsIndex[0], arrowsIndex[1], "unused_2_bytes"));
+      frag.appendChild(divForUnused2Bytes);
+
+      frag.appendChild(DOM_addAny("p", { "innerText": "Angle" }));
+      const divForAngle = document.createElement("div");
+      divForAngle.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].angle, 0, 65535, 1, arrowsIndex[0], arrowsIndex[1], "angle"));
+      frag.appendChild(divForAngle);
+      break;
+    } case "Vehicle Spawn": {
+      frag.appendChild(DOM_addAny("p", { "innerText": "Angle" }));
+      const divForAngle = document.createElement("div");
+      divForAngle.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].angle, 0, 65535, 1, arrowsIndex[0], arrowsIndex[1], "angle"));
+      frag.appendChild(divForAngle);
+
+      frag.appendChild(DOM_addAny("p", { "innerText": "Vehicle(s)" }));
+      const divForID = document.createElement("div");
+      divForID.appendChild(makeSelectVehicleIDs(arrowsIndex[0], arrowsIndex[1]));
+      divForID.appendChild(makePTagOfText("Raw Value:", true));
+      const valueInput = makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].id, -32768, 65535, 1, arrowsIndex[0], arrowsIndex[1], "id");
+      valueInput.className = "AdvancedOnly";
+      valueInput.value = spawnData.spawns[arrowsIndex[1]].id;
+      divForID.appendChild(valueInput);
+      frag.appendChild(divForID);
+      break;
+    } case "Weapon Spawn": {
+      frag.appendChild(DOM_addAny("p", { "innerText": "Item" }));
+      const divForID = document.createElement("div");
+      const valueInput = makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].id, -2147483648, 4294967295, 1, arrowsIndex[0], arrowsIndex[1], "id");
+      valueInput.className = "AdvancedOnly";
+      valueInput.value = spawnData.spawns[arrowsIndex[1]].id;
+      divForID.appendChild(makeSelectWeaponIDs(arrowsIndex[0], arrowsIndex[1]));
+      divForID.appendChild(makePTagOfText("Raw Value:", true));
+      divForID.appendChild(valueInput);
+      frag.appendChild(divForID);
+      break;
+    } case "Crown Spawn": {
+      frag.appendChild(DOM_addAny("p", { "innerText": "Unused 4 bytes", "className": "AdvancedOnly" }));
+      const divForUnused4Bytes = document.createElement("div");
+      divForUnused4Bytes.className = "AdvancedOnly";
+      divForUnused4Bytes.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].unused_4_bytes, -2147483648, 4294967295, 1, arrowsIndex[0], arrowsIndex[1], "unused_4_bytes"));
+      frag.appendChild(divForUnused4Bytes);
+      break;
+    } case "Custom 16 bytes": {
+      frag.appendChild(DOM_addAny("p", { "innerText": "Byte 13" }));
+      const byte13Div = document.createElement("div");
+      byte13Div.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].byte_13, -128, 255, 1, arrowsIndex[0], arrowsIndex[1], "byte_13"));
+      frag.appendChild(byte13Div);
+
+      frag.appendChild(DOM_addAny("p", { "innerText": "Byte 14" }));
+      const byte14Div = document.createElement("div");
+      byte14Div.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].byte_14, -128, 255, 1, arrowsIndex[0], arrowsIndex[1], "byte_14"));
+      frag.appendChild(byte14Div);
+
+      frag.appendChild(DOM_addAny("p", { "innerText": "Byte 15" }));
+      const byte15Div = document.createElement("div");
+      byte15Div.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].byte_15, -128, 255, 1, arrowsIndex[0], arrowsIndex[1], "byte_15"));
+      frag.appendChild(byte15Div);
+
+      frag.appendChild(DOM_addAny("p", { "innerText": "Byte 16" }));
+      const byte16Div = document.createElement("div");
+      byte16Div.appendChild(makeFixedNumInput(spawnData.spawns[arrowsIndex[1]].byte_16, -128, 255, 1, arrowsIndex[0], arrowsIndex[1], "byte_16"));
+      frag.appendChild(byte16Div);
+      break;
+    } default: {
+      console.error("Unknown spawn type:", spawnType);
+    }
+  }
+
+  grid.replaceChildren(frag);
+}
+
+// ---------------- Make Arrows when clicking an object ----------------
+
+function clearArrows() {
+  for (let i = 0; i < AllArrowObjects.length; i++) {
+    disposeMesh(AllArrowObjects[i]);
+  }
+  AllArrowObjects = [];
+}
+
+function createAxisArrow(color, name) {
+  const shaftLen = 10.0, shaftR = 0.4;
+  const headLen = 3.0, headR = 1.2;
+  const t = 0.2; // outline thickness
+
+  const group = new THREE.Group();
+  const fill = new THREE.MeshBasicMaterial({ color });
+  const outline = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide });
+
+  const add = (geo, y, mat) => {
+    geo.translate(0, y, 0);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = name; // so clicking any part still gives you the arrow's name
+    group.add(mesh);
+  };
+
+  // Colored parts
+  add(new THREE.CylinderGeometry(shaftR, shaftR, shaftLen, 16), shaftLen / 2, fill);
+  add(new THREE.ConeGeometry(headR, headLen, 16), shaftLen + headLen / 2, fill);
+
+  // Black outline parts (slightly bigger, back faces only)
+  add(new THREE.CylinderGeometry(shaftR + t, shaftR + t, shaftLen + t, 16), (shaftLen - t) / 2, outline);
+  add(new THREE.ConeGeometry(headR + t, headLen + 2 * t, 16), shaftLen + headLen / 2, outline);
+
+  return group;
+};
+
+function makeAxisArrowAppear() {
+  const AXES = [
+    { key: 'x', color: 0xff0000, dir: new THREE.Vector3(1, 0, 0) }, // red
+    { key: 'y', color: 0x00ff00, dir: new THREE.Vector3(0, 1, 0) }, // green
+    { key: 'z', color: 0x0000ff, dir: new THREE.Vector3(0, 0, 1) }, // blue
+  ];
+  clearArrows();
+
+  if (arrowsIndex[0] == -1) return;
+  if (arrowsIndex[0] >= AllSpawnData.length || arrowsIndex[1] >= AllSpawnData[arrowsIndex[0]].spawns.length) {
+    arrowsIndex[0] = -1;
+    arrowsIndex[1] = -1;
+    return;
+  }
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
+  const position = new THREE.Vector3(spawnData.x_pos, spawnData.y_pos, spawnData.z_pos);
+  const name = `${arrowsIndex[0]}_${arrowsIndex[1]}`;
+  for (const axis of AXES) {
+    const arrow = createAxisArrow(axis.color, `${name}_${axis.key}`);
+    arrow.name = `${name}_${axis.key}`;
+    arrow.position.copy(position);
+    arrow.quaternion.setFromUnitVectors(up, axis.dir); // rotate +Y onto the axis
+    scene.add(arrow);
+    AllSpawnedObjects.push(arrow);
+    AllArrowObjects.push(arrow);
+  }
+};
 
 // ------------------ Make Shapes ----------------------
 
@@ -230,7 +606,7 @@ function makeCylinder(name, meshColor, x, y, z, scale) {
   const lineMaterial = new THREE.LineBasicMaterial({ 
       color: meshColor,
       linewidth: 1,
-      depthTest: false,
+      depthTest: !document.getElementById("ShowSpawnsThroughWallsCheckbox").checked,
       transparent: true
   });
   const outline = new THREE.LineSegments(edges, lineMaterial);
@@ -274,7 +650,7 @@ function makeArrow(name, meshColor, x, y, z, angle, scale) {
   const outlineMaterial = new THREE.LineBasicMaterial({
     color: meshColor,
     linewidth: 1,
-    depthTest: false,
+    depthTest: !document.getElementById("ShowSpawnsThroughWallsCheckbox").checked,
     transparent: true
   });
 
@@ -325,6 +701,9 @@ function makeAllShapesFromScratch() {
       }
     }
   }
+
+  makeAxisArrowAppear();
+  updateBottomRight3DView();
 }
 
 /* ------------------------ legend/icons on top left ------------------------- */
@@ -416,6 +795,12 @@ async function ChangeMapLoadedFile(file) {
 
 /* -------------------- Other ------------------- */
 
+function ThreeJSCameraSens(value) {
+  value = parseFloat(value);
+  controls.pointerSpeed = value;
+  document.getElementById("CameraSensitivity").value = value.toFixed(2);
+}
+
 function LookAtHandler(index_SpawnType, index_SpawnNumber) {
   // move camera to ~100 unites of spawn if too far
   let newPos = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
@@ -435,20 +820,23 @@ function resetCamera() {
   camera.lookAt(new THREE.Vector3(0, 0, 0));
 }
 
-function disposeMesh(mesh) {
-  if (mesh.geometry) {
-    mesh.geometry.dispose();
-  }
-  if (mesh.material) {
-    if (Array.isArray(mesh.material)) {
-      mesh.material.forEach(m => m.dispose());
-    } else {
-      mesh.material.dispose();
+function disposeMesh(obj) {
+  obj.removeFromParent();
+
+  obj.traverse((child) => {
+    if (child.geometry) child.geometry.dispose();
+
+    if (child.material) {
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of materials) {
+        // dispose any textures the material holds
+        for (const value of Object.values(mat)) {
+          if (value && value.isTexture) value.dispose();
+        }
+        mat.dispose();
+      }
     }
-  }
-  scene.remove(mesh);
-  mesh.geometry = null;
-  mesh.material = null;
+  });
 }
 
 function CameraPositionChange(str) {

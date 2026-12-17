@@ -72,9 +72,12 @@
           <p id="ThreeJSLoadingText" class="ThreeJSHud NotThreeJSOnly" style="display: none;">Loading Threejs...</p>
           <div class="ThreeJSOnly ThreeJSHud">
             Movement - WASDQE<br>
-            Speed - Shift and V<br>
-            Camera - Mouse<br>
-            <div id="ThreeJSKeysGrid"></div>
+            Speed - Shift, V, or C<br>
+            Camera - Right Click and Mouse<br>
+            Camera Sensitivity - <input type="number" step="any" id="CameraSensitivity" value="1.0" onchange="ThreeJSCameraSens(this.value);"> <br>
+            <input type="checkbox" id="ThreeJSKeysGrid_checkbox" onchange="document.getElementById('ThreeJSKeysGrid').style.display = this.checked ? '' : 'none' ">
+            <label for="ThreeJSKeysGrid_checkbox">Show Icon Legend</label>
+            <div id="ThreeJSKeysGrid" style="display: none;"></div>
           </div>
           <p class="ThreeJSOnly ThreeJSHud">
             Powered By <a href="https://threejs.org/">ThreeJS</a>!
@@ -95,6 +98,10 @@
               <input type="checkbox" id="ShowGridCheckbox" onchange="gridHelper.visible = this.checked" checked>
               <label for="ShowGridCheckbox">Show Grid</label>
             </div>
+            <div>
+              <input type="checkbox" id="ShowSpawnsThroughWallsCheckbox" onchange="makeAllShapesFromScratch()" checked>
+              <label for="ShowSpawnsThroughWallsCheckbox">Show Spawns Through Walls</label>
+            </div>
           </div>
           <div class="ThreeJSOnly ThreeJSHud">
             <p id="LoadingMapText"></p>
@@ -106,6 +113,11 @@
           </div>
           <div class="ThreeJSOnly ThreeJSHud" id="LookingAtThreeJSText"></div>
           <div class="ThreeJSOnly ThreeJSHud"></div> <!-- Reticle -->
+          <div class="ThreeJSOnly ThreeJSHud" id="ThreeJSCurrentSpawnInfo" style="display: none;"> <!-- Clicked On Spawn Info -->
+            <p></p>
+            <div id="ThreeJSCurrentSpawnInfo_Grid"></div>
+            <button id="ThreeJSCurrentSpawnInfo_DeleteButton" ondblclick="deleteSelectedSpawn()">Delete Spawn (double click)</button>
+          </div> 
         </div>
       </div>
 

@@ -1478,17 +1478,7 @@ function initialize3DDisplay() {
   document.getElementById("UnloadedThreeJSButton").remove();
   document.getElementById("ThreeJSLoadingText").style.display = "";
 
-  const moduleScript = document.createElement("script");
-  moduleScript.type = "module";
-  moduleScript.textContent = `
-    import * as THREE from '../Resources/three.js/build/three.module.min.js';
-    import { PointerLockControls } from '../Resources/three.js/examples/jsm/controls/PointerLockControls.js';
-    window.THREE = THREE;
-    window.PointerLockControls = PointerLockControls;
-    window.dispatchEvent(new Event('threejs-module-ready'));
-  `;
-  containerAll.appendChild(moduleScript);
-
+  // check for when ThreeJS loads
   window.addEventListener('threejs-module-ready', () => {
     const externalScript = document.createElement("script");
     externalScript.src = "./render.js";
@@ -1500,6 +1490,18 @@ function initialize3DDisplay() {
       mapDraggedIn(event);
     };
   }, { once: true });
+
+  // Load ThreeJS
+  const moduleScript = document.createElement("script");
+  moduleScript.type = "module";
+  moduleScript.textContent = `
+    import * as THREE from '../Resources/three.js/build/three.module.min.js';
+    import { PointerLockControls } from '../Resources/three.js/examples/jsm/controls/PointerLockControls.js';
+    window.THREE = THREE;
+    window.PointerLockControls = PointerLockControls;
+    window.dispatchEvent(new Event('threejs-module-ready'));
+  `;
+  containerAll.appendChild(moduleScript);
 }
 
 /* --------------- update filename grid ---------- */
