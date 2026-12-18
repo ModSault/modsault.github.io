@@ -496,3 +496,11 @@ summary {
 }
 #ThreeJSCurrentSpawnInfo_Grid > *:nth-child(-n+2) { border-top: var(--table-border-color) 1px solid; }
 #ThreeJSCurrentSpawnInfo_Grid > *:nth-child(2n+1) { border-left: var(--table-border-color) 1px solid; }
+
+/* --------------- File Preview Section ---------- */
+
+#ShowFileContents {
+    padding: 5px;
+    width: max-content;
+    font-size: 18px;
+}

@@ -288,16 +288,27 @@
       <div class="box AdvancedOnly">
         <h2>File Preview</h2>
         <script>makeGameModeSelector(updateGeckoCodes);</script>
-        <p>
-          This is the file you will download upon clicking the button above. This is shown to you to make debugging easier and document the file structure.
-        </p>
 
+        <h3>General Information</h3>
+        <ul>
+          <li>
+            This is the file you will download upon clicking the button above. This is shown to you to make debugging easier and document the file structure. If you uploaded a file this may not match that. However you can read the descriptions at each offset to understand the original file.
+          </li>
+          <li>
+            The locations of this file is consistent for every Vs Mode game, so on top of showing the offsets I'll also be showing the memory address of where each value is. Make sure to change to the game version you are using in the dropdown above.
+          </li>
+          <li>
+            Since this file is small the entire thing will be shown to you when clicking the button. The reason the button exists is because forcing 100s of elements to be deleted and added on a small change is very slow. By making you click the button it allows those who don't care to see this to not experience lag.
+          </li>
+        </ul>
+
+        <h3>File Contents</h3>
+        <button id="ShowFileContents" onclick="updateFilePreview();">Display File Contents</button>
         <div class="flexContainer flexRow">
           <div id="OffsetDescriptionGrid"></div>
           <div id="FilePreviewGrid"></div>
         </div>
       </div>
-
     </div>
   </body>
 </html>

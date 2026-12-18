@@ -21,8 +21,14 @@
 This is meant to accommodate for custom types of spawns, but since the game isn't made to handle them it will be ignored.
 */
 var AllSpawnData = []
-var fileDownloadContents = new Uint8Array([0x00]);
-var fileDownloadSegmentColor = new Uint8Array([0x00]); // only used to get colors in file preview to match that of its spawn type index
+
+// all of these are filled out when the tool makes the file for exporting
+var fileDownloadContents = new ArrayBuffer(0); // contains raw bytes
+var fileDownloadSegmentColor = new Uint8Array(0); // contains colors used in file preview area
+var descriptions = {}; // contains information about what each offset does in game
+var warnings = []; // contains warnings that are shown to the user above the export button
+var errors = []; // contains errors that are shown to the user above the export button
+
 var fileNum = 0;
 var wasFileChanged = false;
 var JSON_filenames = null; // contains info for filenames and what map they are for. Only used in relevant files grid at the top of the page.
@@ -1197,107 +1203,176 @@ function updateGeckoCodes() {
     rev.appendChild(document.createTextNode(rev_text[i]));
   }
 
-  updateFilePreview();
+  clearFilePreview();
 }
 
 /* ------------- For File preview and Download ---------------- */
 
-function write4BytesContents(value, colorValue, index) {
-  fileDownloadContents[index+0] = (value >> 24) & 0xFF;
-  fileDownloadContents[index+1] = (value >> 16) & 0xFF;
-  fileDownloadContents[index+2] = (value >> 8) & 0xFF;
-  fileDownloadContents[index+3] = (value >> 0) & 0xFF;
-  write4BytesColor(colorValue, index);
-}
-function write4BytesColor(value, index) {
-  fileDownloadSegmentColor[index+0] = value;
-  fileDownloadSegmentColor[index+1] = value;
-  fileDownloadSegmentColor[index+2] = value;
-  fileDownloadSegmentColor[index+3] = value;
-}
 function recalculateFileContents() {
-  let totalFileSizeInByte = 4 + (AllSpawnData.length * 2 * 4);
+  // setup
+  let spawnOffsetStart = []; // only used in assert statements to ensure calculations are correct
+  let fileSize = 4 + (AllSpawnData.length * 2 * 4);
   for (let i = 0; i < AllSpawnData.length; i++) {
-    totalFileSizeInByte += AllSpawnData[i].byte_length * AllSpawnData[i].spawns.length;
-    if (totalFileSizeInByte % 4 != 0) totalFileSizeInByte += 4 - (totalFileSizeInByte % 4); //enforce alignment
+    spawnOffsetStart.push(fileSize);
+    fileSize += AllSpawnData[i].byte_length * AllSpawnData[i].spawns.length;
+
+    // enforce alignment (only really needed if someone has 5 player spawn limits)
+    if (fileSize % 4 != 0)
+      fileSize += 4 - (fileSize % 4);
   }
-  if (totalFileSizeInByte % 16) {
-    totalFileSizeInByte += 16 - (totalFileSizeInByte % 16);
+  if (fileSize % 16) {
+    fileSize += 16 - (fileSize % 16);
   }
-  fileDownloadContents = new Uint8Array(totalFileSizeInByte);
-  fileDownloadSegmentColor = new Uint8Array(totalFileSizeInByte);
+
+  // init variables
+  fileDownloadContents = new ArrayBuffer(fileSize);
+  fileDownloadSegmentColor = new Uint8Array(fileSize);
+  descriptions = {};
+  warnings = [];
+  errors = [];
+  const view = new DataView(fileDownloadContents);
+
+  // helper function
+  function fillInfo(typeID, colorID, offset, value, descTypeID, description) {
+    switch (typeID) {
+      case 1:
+        view.setUint8(offset, value);
+        break;
+      case 2:
+        view.setUint16(offset, value);
+        break;
+      case 4:
+        view.setUint32(offset, value);
+        break;
+      case 5:
+        view.setFloat32(offset, value);
+        break;
+    }
+
+    const sizeFillIn = Math.min(4, typeID);
+    console.assert(fileDownloadContents[offset] !== 0, "Offsets are bad");
+    fileDownloadSegmentColor.fill(colorID, offset, offset+sizeFillIn);
+
+    switch (descTypeID) {
+      case 1:
+        descriptions[offset] = { type: "1 Byte Integer", description };
+        break;
+      case 2:
+        descriptions[offset] = { type: "2 byte Padding", description };
+        break;
+      case 3:
+        descriptions[offset] = { type: "2 byte Unsigned Integer", description };
+        break;
+      case 4:
+        descriptions[offset] = { type: "2 byte Signed Integer", description };
+        break;
+      case 5:
+        descriptions[offset] = { type: "4 Byte Float", description };
+        break;
+      case 6:
+        descriptions[offset] = { type: "4 byte Signed Integer", description };
+        break;
+      case 7:
+        descriptions[offset] = { type: "4 Byte Unsigned Integer", description };
+        break;
+      case 8:
+        descriptions[offset] = { type: "4 Byte Integer", description };
+        break;
+      case 9:
+        descriptions[offset] = { type: "4 byte Padding", description };
+        break;
+    }
+  }
+
+  // check for errors / warnings
+  if (AllSpawnData.length < 12) {
+    errors.push(`There is ${AllSpawnData.length} total spawn types (spawn limits count as their own). This is less than 12 which the game expects Expect strange game behavior.`);
+  }
+  for (let i = 0; i < AllSpawnData.length; i++) {
+    const spawnData = AllSpawnData[i];
+    if (spawnData.type == "Spawn Limit" && spawnData.spawns.length < 4) {
+      warnings.push(`${spawnData.name}: This spawn limit accounts for up to ${spawnData.spawns.length+1} players which is less than 4. You better know what you're doing.`);
+    }
+    if (spawnData.spawns.length == 0) {
+      errors.push(`${spawnData.name}: There are no spawns for this. Expect strange game behavior.`);
+    }
+  }
 
   // Amount of spawns
-  write4BytesContents(AllSpawnData.length, 0, 0);
+  fillInfo(4, 0, 0, AllSpawnData.length, 8, "Total number of spawns (always 0xC in vanilla game; game never reads this value)");
 
   // Vanilla 12 Spawns
   let curOffset = 4 + (AllSpawnData.length * 2 * 4);
   for (let i = 0; i < Math.min(12, AllSpawnData.length); i++) {
-    write4BytesContents(curOffset, i+1, 4 + (4 * i));
-    write4BytesContents(AllSpawnData[i].spawns.length, i+1, (4 + (12 * 4)) + (4 * i));
+    fillInfo(4, i+1, (4 + (4 * i)), curOffset, 7, `Offset to start of spawn type: ${AllSpawnData[i].name}`);
+    fillInfo(4, i+1, ((4 + (12 * 4)) + (4 * i)), AllSpawnData[i].spawns.length, 8, `Number of spawns for: ${AllSpawnData[i].name}`);
 
     curOffset += AllSpawnData[i].byte_length * AllSpawnData[i].spawns.length;
-    if (curOffset % 4 != 0) curOffset += 4 - (curOffset % 4); //enforce alignment
+    // enforce alignment
+    if (curOffset % 4 != 0)
+      curOffset += 4 - (curOffset % 4);
   }
   // Custom Spawn Types
   let writeToIndexStart = 4 + (12 * 2 * 4);
   for (let i = 12; i < AllSpawnData.length; i++) {
-    write4BytesContents(curOffset, i+1, writeToIndexStart);
-    write4BytesContents(AllSpawnData[i].spawns.length, i+1, writeToIndexStart + 4);
+    fillInfo(4, i+1, writeToIndexStart, curOffset, 7, `Offset to start of spawn type: ${AllSpawnData[i].name}`);
+    fillInfo(4, i+1, writeToIndexStart+4, AllSpawnData[i].spawns.length, 8, `Number of spawns for: ${AllSpawnData[i].name}`);
 
     curOffset += AllSpawnData[i].byte_length * AllSpawnData[i].spawns.length;
-    if (curOffset % 4 != 0) curOffset += 4 - (curOffset % 4); //enforce alignment
     writeToIndexStart += 8;
+    //enforce alignment
+    if (curOffset % 4 != 0)
+      curOffset += 4 - (curOffset % 4);
   }
 
   // Loop through all spawn types
   let writeToIndex = 4 + (AllSpawnData.length * 2 * 4);
   for (let i = 0; i < AllSpawnData.length; i++) {
+    console.assert(writeToIndex == spawnOffsetStart[i], `The expected (${writeToIndex}) and actual (${spawnOffsetStart[i]}) offset value for spawn '${AllSpawnData.name}' is different.`)
     for (let j = 0; j < AllSpawnData[i].spawns.length; j++) {
+      const cur = AllSpawnData[i].spawns[j];
+
+      if (AllSpawnData[i].type != "Spawn Limit") {
+        fillInfo(5, i+1, writeToIndex+0, cur.x_pos, 5, `${AllSpawnData[i].name}: ${j+1}'s X position`);
+        fillInfo(5, i+1, writeToIndex+4, cur.y_pos, 5, `${AllSpawnData[i].name}: ${j+1}'s Y position`);
+        fillInfo(5, i+1, writeToIndex+8, cur.z_pos, 5, `${AllSpawnData[i].name}: ${j+1}'s Z position`);
+      }
+
       switch (AllSpawnData[i].type) {
         case "Player Spawn":
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].x_pos),16)  , i+1, writeToIndex);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].y_pos),16)  , i+1, writeToIndex+4);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].z_pos),16)  , i+1, writeToIndex+8);
-          write4BytesContents(  ((AllSpawnData[i].spawns[j].unused_2_bytes & 0xFFFF) << 16) | (AllSpawnData[i].spawns[j].angle & 0xFFFF) , i+1, writeToIndex+12);
+          fillInfo(2, i+1, writeToIndex+12, cur.unused_2_bytes, 2, `${AllSpawnData[i].name}: ${j+1}'s Unused 2 bytes (Read but unused)`);
+          fillInfo(2, i+1, writeToIndex+14, cur.angle, 3, `${AllSpawnData[i].name}: ${j+1}'s Spawn Angle`);
           break;
         case "Vehicle Spawn":
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].x_pos),16)  , i+1, writeToIndex);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].y_pos),16)  , i+1, writeToIndex+4);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].z_pos),16)  , i+1, writeToIndex+8);
-          write4BytesContents(  ((AllSpawnData[i].spawns[j].angle & 0xFFFF) << 16) | (AllSpawnData[i].spawns[j].id & 0xFFFF) , i+1, writeToIndex+12);
+          fillInfo(2, i+1, writeToIndex+12, cur.angle, 3, `${AllSpawnData[i].name}: ${j+1}'s Spawn Angle`);
+          fillInfo(2, i+1, writeToIndex+14, cur.id, 4, `${AllSpawnData[i].name}: ${j+1}'s Vehicle(s) ID`);
           break;
         case "Weapon Spawn":
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].x_pos),16)  , i+1, writeToIndex);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].y_pos),16)  , i+1, writeToIndex+4);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].z_pos),16)  , i+1, writeToIndex+8);
-          write4BytesContents(  (AllSpawnData[i].spawns[j].id & 0xFFFFFFFF)  , i+1, writeToIndex+12);
+          fillInfo(4, i+1, writeToIndex+12, cur.id, 6, `${AllSpawnData[i].name}: ${j+1}'s Item ID`);
           break;
         case "Crown Spawn":
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].x_pos),16)  , i+1, writeToIndex);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].y_pos),16)  , i+1, writeToIndex+4);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].z_pos),16)  , i+1, writeToIndex+8);
-          write4BytesContents(  (AllSpawnData[i].spawns[j].unused_4_bytes & 0xFFFFFFFF)  , i+1, writeToIndex+12);
+          fillInfo(4, i+1, writeToIndex+12, cur.unused_4_bytes, 9, `${AllSpawnData[i].name}: ${j+1}'s Unused 4 Bytes`);
           break;
         case "Spawn Limit":
-          fileDownloadContents[writeToIndex] = AllSpawnData[i].spawns[j].val & 0xFF;
-          fileDownloadSegmentColor[writeToIndex] = i + 1;
+          fillInfo(1, i+1, writeToIndex, cur.val, 1, `${AllSpawnData[i].name}: Max spawns for a ${j+1} player game`);
           break;
         case "Custom 16 bytes":
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].x_pos),16)  , i+1, writeToIndex);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].y_pos),16)  , i+1, writeToIndex+4);
-          write4BytesContents(  parseInt(floatToHex(AllSpawnData[i].spawns[j].z_pos),16)  , i+1, writeToIndex+8);
-          write4BytesContents(  ((AllSpawnData[i].spawns[j].byte_13 & 0xFF) << 24) | ((AllSpawnData[i].spawns[j].byte_14 & 0xFF) << 16) | ((AllSpawnData[i].spawns[j].byte_15 & 0xFF) << 8) | ((AllSpawnData[i].spawns[j].byte_16 & 0xFF)) , i+1, writeToIndex+12);
+          fillInfo(1, i+1, writeToIndex+12, cur.byte_13, 1, `${AllSpawnData[i].name}: ${j+1}'s Custom 13th Byte Value`);
+          fillInfo(1, i+1, writeToIndex+13, cur.byte_14, 1, `${AllSpawnData[i].name}: ${j+1}'s Custom 14th Byte Value`);
+          fillInfo(1, i+1, writeToIndex+14, cur.byte_15, 1, `${AllSpawnData[i].name}: ${j+1}'s Custom 15th Byte Value`);
+          fillInfo(1, i+1, writeToIndex+15, cur.byte_16, 1, `${AllSpawnData[i].name}: ${j+1}'s Custom 16th Byte Value`);
           break;
         default:
           console.error("Unknown type");
       }
       writeToIndex += AllSpawnData[i].byte_length;
     }
-    if (writeToIndex % 4 != 0) writeToIndex += 4 - (writeToIndex % 4); //enforce alignment
+    // enforce alignment
+    if (writeToIndex % 4 != 0)
+      writeToIndex += 4 - (writeToIndex % 4);
   }
 
-  updateFilePreview();
+  clearFilePreview();
 }
 
 function pTagColor(text, bgColorIndex = 0) {
@@ -1309,6 +1384,10 @@ function pTagColor(text, bgColorIndex = 0) {
     pTag.style.backgroundColor = "var(--highlightColor-" + (highlightColors[(bgColorIndex-1) % highlightColors.length]) + ")";
   return pTag;
 }
+function clearFilePreview() {
+  document.getElementById("FilePreviewGrid").replaceChildren();
+  document.getElementById("OffsetDescriptionGrid").replaceChildren();
+}
 function updateFilePreview() {
   let startingAddress;
   if (GameVersion == 0) { startingAddress = 0x802A50C0; } // USA
@@ -1317,158 +1396,39 @@ function updateFilePreview() {
 
   // ---------------------------- File Contents Preview ----------------------- */
   const gridElement = document.getElementById("FilePreviewGrid");
-  gridElement.replaceChildren();
+  const gridElementFrag = document.createDocumentFragment();
+  const view = new DataView(fileDownloadContents);
 
   const row1Contents = ["Memory Address (in game)", "Offset", ".0", ".1", ".2", ".3", ".4", ".5", ".6", ".7", ".8", ".9", ".A", ".B", ".C", ".D", ".E", ".F"];
   for (let i = 0; i < row1Contents.length; i++) {
-    gridElement.appendChild(pTagColor(row1Contents[i]));
+    gridElementFrag.appendChild(pTagColor(row1Contents[i]));
   }
 
-  for (let i = 0; i < fileDownloadContents.length; i++) {
+  for (let i = 0; i < fileDownloadContents.byteLength; i++) {
     if (i % 16 == 0) {
-      gridElement.appendChild(pTagColor("0x" + (startingAddress + i).toString(16).toUpperCase()));
-      gridElement.appendChild(pTagColor("+0x" + (i).toString(16).toUpperCase()));
+      gridElementFrag.appendChild(pTagColor("0x" + (startingAddress + i).toString(16).toUpperCase()));
+      gridElementFrag.appendChild(pTagColor("+0x" + (i).toString(16).toUpperCase()));
     }
-    gridElement.appendChild(pTagColor(fileDownloadContents[i].toString(16).padStart(2, "0").toUpperCase(), fileDownloadSegmentColor[i]));
+    gridElementFrag.appendChild(pTagColor(view.getUint8(i).toString(16).padStart(2, "0").toUpperCase(), fileDownloadSegmentColor[i]));
   }
+  gridElement.replaceChildren(gridElementFrag);
 
   // ---------------------------- Offset Description ----------------------- */
   const offsetElement = document.getElementById("OffsetDescriptionGrid");
-  offsetElement.replaceChildren();
+  const offsetElementFrag = document.createDocumentFragment();
 
-  const staticContents = ["Memory Address (in game)", "Offset", "Variable Type", "Description", "0x"+startingAddress.toString(16).toUpperCase(), "+0x0", "4 Byte Integer", "Total number of spawns (always 0xC in vanilla game; game never reads this value)"];
+  const staticContents = ["Memory Address (in game)", "Offset", "Variable Type", "Description"];
   for (let i = 0; i < staticContents.length; i++) {
-    offsetElement.appendChild(pTagColor(staticContents[i]));
+    offsetElementFrag.appendChild(pTagColor(staticContents[i]));
   }
 
-  // offsets to first 12 spawns (all vanilla ones)
-  let curOffset = 4;
-  for (let i = 0; i < Math.min(12, AllSpawnData.length); i++) {
-    offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("4 Byte Unsigned  Integer", fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("Offset to start of spawn type: " + AllSpawnData[i].name, fileDownloadSegmentColor[curOffset]));
-    curOffset += 4;
+  for (const offset in descriptions) {
+    offsetElementFrag.appendChild(pTagColor("0x" + (startingAddress + parseInt(offset)).toString(16).toUpperCase(), fileDownloadSegmentColor[offset]));
+    offsetElementFrag.appendChild(pTagColor("+0x" + (parseInt(offset)).toString(16).toUpperCase(), fileDownloadSegmentColor[offset]));
+    offsetElementFrag.appendChild(pTagColor(descriptions[offset].type, fileDownloadSegmentColor[offset]));
+    offsetElementFrag.appendChild(pTagColor(descriptions[offset].description, fileDownloadSegmentColor[offset]));
   }
-
-  // sizes to first 12 spawns (all vanilla ones)
-  for (let i = 0; i < Math.min(12, AllSpawnData.length); i++) {
-    offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("4 Byte Integer", fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("Number of spawns for: " + AllSpawnData[i].name, fileDownloadSegmentColor[curOffset]));
-    curOffset += 4;
-  }
-
-  // All custom spawns (if any)
-  for (let i = 12; i < AllSpawnData.length; i++) {
-    offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("4 Byte Unsigned Integer", fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("Offset to start of spawn type: " + AllSpawnData[i].name, fileDownloadSegmentColor[curOffset]));
-    curOffset += 4;
-    offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("4 Byte Integer", fileDownloadSegmentColor[curOffset]));
-    offsetElement.appendChild(pTagColor("Number of spawns for: " + AllSpawnData[i].name, fileDownloadSegmentColor[curOffset]));
-    curOffset += 4;
-  }
-
-  // Contents for All Spawns
-  for (let i = 0; i < AllSpawnData.length; i++) {
-    for (let j = 0; j < AllSpawnData[i].spawns.length; j++) {
-      if (AllSpawnData[i].type != "Spawn Limit") {
-        offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("4 Byte Float", fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Spawn X position", fileDownloadSegmentColor[curOffset]));
-        curOffset += 4;
-        offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("4 Byte Float", fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Spawn Y position", fileDownloadSegmentColor[curOffset]));
-        curOffset += 4;
-        offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor("4 Byte Float", fileDownloadSegmentColor[curOffset]));
-        offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Spawn Z position", fileDownloadSegmentColor[curOffset]));
-        curOffset += 4;
-      }
-
-      switch (AllSpawnData[i].type) {
-        case "Player Spawn":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("2 byte Padding", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Unused 2 bytes (Read but unused)", fileDownloadSegmentColor[curOffset]));
-          curOffset += 2;
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("2 byte Unsigned Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Spawn Angle", fileDownloadSegmentColor[curOffset]));
-          curOffset += 2;
-          break;
-        case "Vehicle Spawn":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("2 byte Unsigned Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Spawn Angle", fileDownloadSegmentColor[curOffset]));
-          curOffset += 2;
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("2 byte Signed Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Vehicle ID", fileDownloadSegmentColor[curOffset]));
-          curOffset += 2;
-          break;
-        case "Weapon Spawn":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("4 byte Signed Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Pickup/PowerUp ID", fileDownloadSegmentColor[curOffset]));
-          curOffset += 4;
-          break;
-        case "Crown Spawn":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("4 byte Padding", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + ": Unused 4 bytes", fileDownloadSegmentColor[curOffset]));
-          curOffset += 4;
-          break;
-        case "Spawn Limit":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("1 Byte Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + (j+1) + " Player Game: Max amount to spawn", fileDownloadSegmentColor[curOffset]));
-          curOffset += 1;
-          break;
-        case "Custom 16 bytes":
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("1 Byte Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + " Custom 13th Byte Value", fileDownloadSegmentColor[curOffset]));
-          curOffset += 1;
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("1 Byte Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + " Custom 14th Byte Value", fileDownloadSegmentColor[curOffset]));
-          curOffset += 1;
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("1 Byte Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + " Custom 15th Byte Value", fileDownloadSegmentColor[curOffset]));
-          curOffset += 1;
-          offsetElement.appendChild(pTagColor("0x" + (startingAddress + curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("+0x" + (curOffset).toString(16).toUpperCase(), fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor("1 Byte Integer", fileDownloadSegmentColor[curOffset]));
-          offsetElement.appendChild(pTagColor(AllSpawnData[i].name + " - " + j + " Custom 16th Byte Value", fileDownloadSegmentColor[curOffset]));
-          curOffset += 1;
-          break;
-        default:
-          console.error("Unknown type");
-      }
-    }
-    if (curOffset % 4 != 0) curOffset += 4 - (curOffset % 4); //enforce alignment
-  }
+  offsetElement.replaceChildren(offsetElementFrag);
 }
 
 /* ------------ Create 3D Display (download more files) ------------ */
