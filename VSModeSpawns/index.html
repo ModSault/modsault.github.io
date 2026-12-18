@@ -23,23 +23,133 @@
     <script>makeHeader("Star Fox Assault Vs Mode Spawn Manipulation", updateFilenameGrid);</script>
     
     <div id = "ContainerForAll">
-      <!-- Commonly Asked questions and relevant game files -->
-      <div class = "box" id="RelevantFilesBox">
-        <h2>Information About The Tool</h2>
+      <!-- General Information and Questions -->
+      <details class="box" id="GeneralInfoBox" open>
+        <summary>
+          <h2>Information About The Tool</h2>
+        </summary>
         <h3>How to use the Tool</h3>
-        <p>
-          I assume you already dumped your game copy to your computer and extracted its files. If not you can find lots of guides on the internet. Using the big box below you can upload '_vs_Axx.bin' files from the root of the game's disc.
-          You will then be able to view and edit all its information within this tool. Once happy with the changes select the map you want it for and click the blue button to download it.
-        </p>
+        <ul>
+          <li>
+            This tool requires you to have already extracted your game files from Star Fox Assault. If you haven't done so and don't know how, you can follow my guide <a href="https://docs.google.com/document/d/1Pfa-unVVwhVFgTSOnGAU32MTkhSYWFgFhDzaiVJabRI/edit">here</a>.
+          </li>
+          <li>
+            <span class="code-inline">_vs_Axx.bin File Overview</span>
+            - These files contain the bare minimum for their purpose. It tells the game where certain spawns are in the file, how many there are, their position, and other details. It contains nothing else.
+          </li>
+          <li>
+            <span class="code-inline">Uploading Files</span>
+            - Below this box is a dashed upload area. Either click on it and select the file you want on your PC, or drag and drop the file of interest into that area. This will load the file and show all of its contents below the upload area.
+          </li>
+          <li>
+            <span class="code-inline">Left side of this tool</span>
+            - Right below where you upload your _vs_Axx.bin files is a quick overview of all the spawns in the file and the number of spawns.
+            <ul>
+              <li>
+                <span class="code-inline">Player - Pilot Spawns (X)</span>
+                - This is an example of what you can see. Clicking on it displays more information on the spawn. In this case this contains all information for Pilot Player Spawns. There are also "X" number of total spawn locations.
+              </li>
+              <li>
+                <span class="code-inline">Resets All Spawns</span>
+                - Removes all currents spawns and gives each one a spawn at the origin of the map. This is the same result as just refreshing the page.
+              </li>
+              <li>
+                <span class="code-inline">Collapse All</span>
+                - If any spawns were clicked on and expanded with more information, this will close all of them.
+              </li>
+              <li>
+                <span class="code-inline">Expand All</span>
+                - This does the same as clicking on all spawns types and expanding them with more information. This might cause a lag spike because of the large increase of elements on the screen.
+              </li>
+              <li>
+                <span class="code-inline">Add Custom Spawn Type</span>
+                - (Advanced Mode Only) This allows you add a new generic spawn type for the file. Since the game won't read or use this extra spawn without modification I made this a feature to users in Advanced mode only.
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="var(--font-color)"><path d="m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75 0 127.5 52.5T660-500q0 20-4 37.5T644-428Zm128 126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29 0-57 4t-55 12l-62-62q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302Zm20 246L624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM222-624q-29 26-53 57t-41 67q50 101 143.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/></svg>
+                - (Requires 3D Display) This means that the spawns are currently hidden in the 3D display. Click it to show.
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="var(--font-color)"><path d="M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM214-281.5Q94-363 40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200q-146 0-266-81.5ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z"/></svg>
+                - (Requires 3D Display) This means that the spawns are currently shown in the 3D display. Click it to hide.
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" height="20px" width="20px" fill="var(--font-color)"><path d="M9.25,11.5h1.5V9.25H13V7.75H10.75V5.5H9.25V7.75H7v1.5H9.25V11.5ZM10,16.02q2.48-2.23 3.74-4.1T15,8.56q0-2.19-1.43-3.63T10,3.5T6.43,4.94T5,8.56q0,1.48 1.26,3.35T10,16.02ZM10,18q-3.27-2.73-4.89-5.07T3.5,8.56q0-2.79 1.85-4.68T9.99,2t4.65,1.89T16.5,8.56q0,2.02-1.6,4.35T10,18Zm0-9.5Z"/></svg>
+                - (Requires 3D Display) Clicking this will add a new spawn with the camera's current position and angle.
+              </li>
+              <li>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="20px" width="20px" fill="var(--font-color)"><path d="M9,16h2V13h3V11H11V8H9v3H6v2H9v3ZM4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4H16q0.82,0 1.41,0.59Q18,5.18 18,6v4.5l4-4v11l-4-4V18q0,0.82-0.59,1.41T16,20H4Zm0-2H16V6H4V18Zm0,0V6V18Z"/></svg>
+                - (Requires 3D Display) Clicking this will add a new spawn to whichever collision the camera is current looking at. If the spawn needs an angle its grabbed from the camera's current angle.
+              </li>
+              <li>
+                <span class="ThreeJSIconOutline"><div class="arrow" style="width: 20px; height: 20px; background: rgb(255, 0, 0);"></div></span>
+                - (Requires 3D Display) This is a representation of what the spawn will look like in the 3D view. Clicking it does nothing. The icon can be a circle or arrow and can be any color.
+              </li>
+              <li>
+                <span class="code-inline">Spawn Limit</span>
+                - For certain spawns the amount of total spawns can vary depending on the number of players in the game. This section allows you to edit that.
+              </li>
+              <li>
+                <span class="code-inline">Spawn Locations And Details</span>
+                - This contains all spawns, their positions, and other information depending on the exact spawn type. You can edit all the information for each spawn, add new spawns, and remove spawns.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <span class="code-inline">Right side of this tool</span>
+            - On the right half of the screen (or below the above contents if your screen is small) is a 3D display of all the spawns to get a better idea of where everything is. To avoid slowing down weak machines and those with internet download limits I have it hidden by default. Clicking on the big long button will show it after a short delay.
+            <ul>
+              <li>
+                <span class="code-inline">General Usage</span>
+                - Hold Right click and move your mouse to move the camera. Use W, A, S, D, Q, or E to move the camera like a first person camera in video games. Left click spawns to select them and drag the large arrows that appear to move them.
+              </li>
+              <li>
+                <span class="code-inline">Top Left</span>
+                - Shows the controls, allows for changing the camera's sensitivity, and has an optional checkbox for seeing all the icons and changing their colors.
+              </li>
+              <li>
+                <span class="code-inline">Top Middle</span>
+                - Shows that I used ThreeJS for rendering 3D. And also allows for exporting the entire scene as a glb if you want to use it in any other context (like Blender). Just keep in mind these cannot be imported.
+              </li>
+              <li>
+                <span class="code-inline">Top Right</span>
+                - This section shows the camera position and angle and allows the user to type in any value they want. It also has options for if the grid is shown, and if the spawn's outlines are visible through walls.
+              </li>
+              <li>
+                <span class="code-inline">Bottom Left</span>
+                - Clicking this or dragging and dropping a model file into the 3D view has it load that map. It's recommended to load the map you're modifying the spawns to. It also has text above it to show messages about loading the map you selected.
+              </li>
+              <li>
+                <span class="code-inline">Bottom Middle</span>
+                - Shows all the spawns that the reticle in the middle of the viewer is looking at. They are all placed on their own line.
+              </li>
+              <li>
+                <span class="code-inline">Bottom Right</span>
+                - If you clicked on a spawn it's details will be shown here and can be edited like it can on the left half of the screen.
+              </li>
+            </ul>
+          </li>
+          <li>
+            <span class="code-inline">Exporting</span>
+            - Once you've modified the spawns to your liking and want to export it for use in game just scroll down below the 3D view. Here you can see Gecko Codes that allow you to do things you can't do normally, and a file name to export as. Once you're happy click the download button in blue. If you want to avoid worrying about files then export it as a Gecko Code (Gecko Codes cannot be imported into this tool). 
+          </li>
+          <li>
+            <span class="code-inline">File Preview</span>
+            - (Advanced Mode Only) This section of the site below the blue download button is to show what the file will look like when you download it. It is formatted like a hex editor. Recommended for debugging and learning.
+          </li>
+        </ul>
         <h3>How to report bugs</h3>
         <p>I have a small audience so doing anything would get my attention. Using GitHub issues would be best but even a Reddit DM would work if you really wanted to (assuming I get an email).</p>
-        <h3>All Relevant Filenames</h3>
+      </details>
+
+      <!-- Relevant Filenames for this tool -->
+      <details class="box" id="RelevantFilesBox">
+        <summary>
+          <h2>All Relevant Game Filenames and Descriptions</h2>
+        </summary>
         <p>These are files that this tool is meant to read and modify.</p>
-        <details>
-          <summary>Dropdown button</summary>
-          <div id="FileNameGrid"><p>Loading...</p></div>
-        </details>
-      </div>
+        <div id="FileNameGrid"><p>Loading...</p></div>
+      </details>
 
       <div id = "InputFileContainer" class = "box">
         <input type="file" id="file" name="file" accept=".bin" onchange="fileChange(this.files[0]);" hidden>
@@ -126,7 +236,6 @@
         <h2>Additional Codes and Information</h2>
         <script>makeGameModeSelector(updateGeckoCodes);</script>
 
-        <br>
         <h3>More than 4 Vehicles at Once [ModSault]</h3>
         <p class="no-margin">
           The game unfortunately can't have more than 4 vehicles at once as it checks if it exceeds that value. This code sets the value it checks with to 255 instead of 4.
@@ -136,7 +245,6 @@
           <code id="4VehCode" class="code-block"> 282A2C9C FF000001<br>002A2E45 000000FF<br>E2000001 00000000 </code>
         </p>
 
-        <br>
         <h3>Reversal Weapon is Unlocked and Gives Ammo [ModSault]</h3>
         <p class="no-margin">
           The reversal weapon won't spawn even if its in the file. To fix that we set a flag to true. I also write custom code to allow the pickup to give one ammo instead of 0. The maximum amount of ammo is 3.
@@ -144,7 +252,6 @@
           <code id="ReversalCode" class="code-block"> C2084D04 00000004<br>A0DE023A 38C60001<br>2C060003 41810008<br>38C00003 B0DE023A<br>887E01FA 00000000 </code>
         </p>
         
-        <br>
         <h3>Exporting Options</h3>
         <p class="no-margin">This dropdown allows you to choose the map file to download and/or copy as a Gecko Code. Select "----" for the Gecko code to work on all maps.</p>
         <p class="no-margin" style="color: var(--warning-text-color);">Be warned of large file sizes! It might causes problems if it exceeds the file's normal length and Gecko Codes can only support so many lines at once!!!</p>
