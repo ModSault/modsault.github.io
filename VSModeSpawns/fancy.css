@@ -324,6 +324,12 @@ summary {
 
 /* ------------------ Export Data Segment ------------- */
 
+#WarningsText {
+  color: var(--warning-text-color);
+}
+#ErrorText {
+  color: var(--error-text-color);
+}
 #MapSelector {
     font-size: 18px;
     width: 500px;

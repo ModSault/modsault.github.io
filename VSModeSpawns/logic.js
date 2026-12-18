@@ -1094,11 +1094,12 @@ function geckoCodeCopy() {
     startingAddress = 0x802BF480;
   }
 
-  toSetClipboard += "06"+(startingAddress&0xFFFFFF).toString(16).toUpperCase() + " " + (fileDownloadContents.length.toString(16).toUpperCase().padStart(8, "0"));
-  for (let i = 0; i < fileDownloadContents.length; i++) {
+  toSetClipboard += "06"+(startingAddress&0xFFFFFF).toString(16).toUpperCase() + " " + (fileDownloadContents.byteLength.toString(16).toUpperCase().padStart(8, "0"));
+  const view = new DataView(fileDownloadContents);
+  for (let i = 0; i < fileDownloadContents.byteLength; i++) {
     if (i % 8 == 0) { toSetClipboard += "\n"; }
     else if (i % 4 == 0) { toSetClipboard += " "; }
-    toSetClipboard += fileDownloadContents[i].toString(16).toUpperCase().padStart(2, "0");
+    toSetClipboard += view.getUint8(i).toString(16).toUpperCase().padStart(2, "0");
   }
   
   if (MapIDstr != "FF") toSetClipboard += "\nE2000003 00000000"
@@ -1176,22 +1177,88 @@ function clampValue(initial, min, max) {
 function updateGeckoCodes() {
   const fourVeh = document.getElementById("4VehCode");
   const rev = document.getElementById("ReversalCode");
+  const rules = document.getElementById("AllRulesCode");
   fourVeh.replaceChildren();
   rev.replaceChildren();
+  rules.replaceChildren();
   
   let fourVeh_text = [];
   let rev_text = [];
+  let allrules_text = [];
   if (GameVersion == 0) { // USA
     fourVeh_text = ["282A2C9C FF000001", "002A2E45 000000FF", "E2000001 00000000"];
-    rev_text = ["002A658A 00000001", "C2084D04 00000004", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    rev_text = ["002A658A 00000001", "C2084D04 00000005", "2C1D000A 4082001C", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    allrules_text = [
+      "20D40974 00000024",
+      "4A000000 802238BC",
+      "6000000F 00000000",
+      "10000006 00000007",
+      "5A010000 00000014",
+      "62000000 00000000",
+      "4A000000 8021D06C",
+      "6000000F 00000000",
+      "10000000 0000000F",
+      "16000002 00000005",
+      "0F000000 01000000",
+      "5A010000 00000007",
+      "62000000 00000000",
+      "E2000001 00000000",
+      "C201ED80 00000004",
+      "2C040001 40820010",
+      "2C080004 40820008",
+      "38630001 7C034800",
+      "60000000 00000000"
+    ];
   }
   if (GameVersion == 1) { // Japan
     fourVeh_text = ["282A72DC FF000001", "002A7485 000000FF", "E2000001 00000000"];
-    rev_text = ["002AABCA 00000001", "C2084604 00000004", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    rev_text = ["002AABCA 00000001", "C2084604 00000005", "2C1D000A 4082001C", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    allrules_text = [
+      "20D44F54 00000024",
+      "4A000000 8022194C",
+      "6000000F 00000000",
+      "10000006 00000007",
+      "5A010000 00000014",
+      "62000000 00000000",
+      "4A000000 8021B10C",
+      "6000000F 00000000",
+      "10000000 0000000F",
+      "16000002 00000005",
+      "0F000000 01000000",
+      "5A010000 00000007",
+      "62000000 00000000",
+      "E2000001 00000000",
+      "C201EA54 00000004",
+      "2C040001 40820010",
+      "2C080004 40820008",
+      "38630001 7C034800",
+      "60000000 00000000"
+    ];
   }
   if (GameVersion == 2) { // PAL
     fourVeh_text = ["282BD05C FF000001", "002BD205 000000FF", "E2000001 00000000"];
-    rev_text = ["002C094A 00000001", "C2085768 00000004", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    rev_text = ["002C094A 00000001", "C2085768 00000005", "2C1D000A 4082001C", "A0DE023A 38C60001", "2C060003 41800008", "38C00003 B0DE023A", "887E01FA 00000000"];
+    allrules_text = [
+      "20D796D4 00000024",
+      "4A000000 802249FC",
+      "6000000F 00000000",
+      "10000006 00000007",
+      "5A010000 00000014",
+      "62000000 00000000",
+      "4A000000 8021E1AC",
+      "6000000F 00000000",
+      "10000000 0000000F",
+      "16000002 00000005",
+      "0F000000 01000000",
+      "5A010000 00000007",
+      "62000000 00000000",
+      "E2000001 00000000",
+      "C201F178 00000004",
+      "2C040001 40820010",
+      "2C080004 40820008",
+      "38630001 7C034800",
+      "60000000 00000000"
+    ];  
   }
 
   for (let i = 0; i < fourVeh_text.length; i++) {
@@ -1201,6 +1268,10 @@ function updateGeckoCodes() {
   for (let i = 0; i < rev_text.length; i++) {
     if (i !== 0) rev.appendChild(document.createElement("br"));
     rev.appendChild(document.createTextNode(rev_text[i]));
+  }
+  for (let i = 0; i < allrules_text.length; i++) {
+    if (i !== 0) rules.appendChild(document.createElement("br"));
+    rules.appendChild(document.createTextNode(allrules_text[i]));
   }
 
   clearFilePreview();
@@ -1286,12 +1357,12 @@ function recalculateFileContents() {
 
   // check for errors / warnings
   if (AllSpawnData.length < 12) {
-    errors.push(`There is ${AllSpawnData.length} total spawn types (spawn limits count as their own). This is less than 12 which the game expects Expect strange game behavior.`);
+    errors.push(`There is ${AllSpawnData.length} total spawn types (spawn limits count as their own). This is less than 12 which the game expects. Expect strange game behavior.`);
   }
   for (let i = 0; i < AllSpawnData.length; i++) {
     const spawnData = AllSpawnData[i];
     if (spawnData.type == "Spawn Limit" && spawnData.spawns.length < 4) {
-      warnings.push(`${spawnData.name}: This spawn limit accounts for up to ${spawnData.spawns.length+1} players which is less than 4. You better know what you're doing.`);
+      warnings.push(`${spawnData.name}: This spawn limit accounts for up to ${spawnData.spawns.length} players which is less than 4. You better know what you're doing.`);
     }
     if (spawnData.spawns.length == 0) {
       errors.push(`${spawnData.name}: There are no spawns for this. Expect strange game behavior.`);
@@ -1372,7 +1443,37 @@ function recalculateFileContents() {
       writeToIndex += 4 - (writeToIndex % 4);
   }
 
+  updateWarningAndErrorText();
   clearFilePreview();
+}
+function updateWarningAndErrorText() {
+  // setup
+  const warn = document.getElementById("WarningsText");
+  const error = document.getElementById("ErrorText");
+  const frag_warn = document.createDocumentFragment();
+  const frag_error = document.createDocumentFragment();
+
+  // add text
+  frag_warn.appendChild(document.createElement("br"));
+  frag_warn.appendChild(document.createTextNode("Be warned of large file sizes! It might causes problems if it exceeds the file's normal length and Gecko Codes can only support so many lines at once!!!"));
+  for (let i = 0; i < warnings.length; i++) {
+    frag_warn.appendChild(document.createElement("br"));
+    frag_warn.appendChild(document.createTextNode(warnings[i]));
+  }
+  for (let i = 0; i < errors.length; i++) {
+    frag_error.appendChild(document.createElement("br"));
+    frag_error.appendChild(document.createTextNode(errors[i]));
+  }
+
+  // remove first <br> tag if present
+  if (frag_warn.firstChild)
+    frag_warn.removeChild(frag_warn.firstChild);
+  if (frag_error.firstChild)
+    frag_error.removeChild(frag_error.firstChild);
+
+  // show on screen
+  warn.replaceChildren(frag_warn);
+  error.replaceChildren(frag_error);
 }
 
 function pTagColor(text, bgColorIndex = 0) {

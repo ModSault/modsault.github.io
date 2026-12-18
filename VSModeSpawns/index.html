@@ -238,23 +238,33 @@
 
         <h3>More than 4 Vehicles at Once [ModSault]</h3>
         <p class="no-margin">
-          The game unfortunately can't have more than 4 vehicles at once as it checks if it exceeds that value. This code sets the value it checks with to 255 instead of 4.
-          <span class="AdvancedOnly"><br>Advanced Explanation: Seems the spawn limit for vehicles is 2 bytes even though this file only has space for 1 byte. Another funny thing is that values bigger than 127 don't need this code because it compares the value as a signed integer. So typing 255 actually means you want 0xFFFF max vehicles instead of 0xFF. My website will not handle this case.</span>
-          <span class="AdvancedOnly"><br>Code Explanation: The first line checks if its Vs mode, the second line sets the value of max possible vehicles to 255, and the third line is an endif</span>
+          Without this code if you were to type a vehicle spawn limit of a value greater than 4 then the game would auto correct it back to 4. This code allows you to have any vehicle spawn limit. Make sure to change it above to a value greater than 4 or else this code won't do anything meaningful. 
+          <span class="AdvancedOnly"><br><u>Advanced Explanation:</u> Seems the spawn limit for vehicles is 2 bytes even though this file only has space for 1 byte. Another funny thing is that values bigger than 127 don't need this code because it compares the value as a signed integer. So typing 255 actually means you want 0xFFFF max vehicles instead of 0xFF. My website will not handle this case.</span>
+          <span class="AdvancedOnly"><br><u>Code Explanation:</u> The first line checks if its Vs mode, the second line sets the value of max possible vehicles to 255, and the third line is an endif</span>
           <br>
-          <code id="4VehCode" class="code-block"> 282A2C9C FF000001<br>002A2E45 000000FF<br>E2000001 00000000 </code>
+          <code id="4VehCode" class="code-block">1<br>2<br>3</code>
         </p>
 
         <h3>Reversal Weapon is Unlocked and Gives Ammo [ModSault]</h3>
         <p class="no-margin">
-          The reversal weapon won't spawn even if its in the file. To fix that we set a flag to true. I also write custom code to allow the pickup to give one ammo instead of 0. The maximum amount of ammo is 3.
+          In the vanilla game, even if you added the reversal weapon as a spawn it still won't spawn. The reason is because you haven't unlocked it. To fix that we just tell the game we did. I also write custom code to allow the pickup to give one ammo instead of 0. The maximum amount of ammo is 3.
+          <span class="AdvancedOnly"><br><u>Code Explanation:</u> It just sets a flag to 1 to tell the game we unlocked the weapon. Then the custom code checks if its the reversal weapon (pickup id 10), and then grants 1 ammo for a max of 3.</span>
           <br>
-          <code id="ReversalCode" class="code-block"> C2084D04 00000004<br>A0DE023A 38C60001<br>2C060003 41810008<br>38C00003 B0DE023A<br>887E01FA 00000000 </code>
+          <code id="ReversalCode" class="code-block">1<br>2<br>3<br>4<br>5<br>6<br>7</code>
+        </p>
+
+        <h3>Allow Any Rules On Every Map</h3>
+        <p class="no-margin">
+          As you know you can't select Pilot or Arwing gameplay on every map. This code allows you do that. Keep in mind Sargasso may not load properly depending on your selected rules as the Inner and Outer map are technically the same thing. And on some maps like Zoness the render distance is really bad.
+          <span class="AdvancedOnly"><br><u>Code Explanation:</u> <a href="https://docs.google.com/document/d/1B4_z0nLoaQlWTSZsbZZGxokhlzqdvpJvJvnRewA6ZAg/edit">Google Doc</a></span>
+          <br>
+          <code id="AllRulesCode" class="code-block">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15<br>16<br>17<br>18<br>19</code>
         </p>
         
         <h3>Exporting Options</h3>
         <p class="no-margin">This dropdown allows you to choose the map file to download and/or copy as a Gecko Code. Select "----" for the Gecko code to work on all maps.</p>
-        <p class="no-margin" style="color: var(--warning-text-color);">Be warned of large file sizes! It might causes problems if it exceeds the file's normal length and Gecko Codes can only support so many lines at once!!!</p>
+        <p class="no-margin" id="WarningsText">1</p>
+        <p class="no-margin" id="ErrorText"></p>
         <select name="MapName" id="MapSelector" onchange="updateFileNum(this.value)">
             <option value="0">----&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;(_vs_A00.bin)</option>
             <option value="1">Katina Outpost&emsp;&emsp;&emsp;&emsp;(_vs_A01.bin)&emsp;&emsp;&emsp;(MapID: 0x00)</option>
