@@ -50,7 +50,7 @@ function addNewSpawn_defaults(index) {
     case "Weapon Spawn":
       param4 = 0; // Homing Launcher for default On-foot Weapon
       if (index == 8) param4 = 11; // Booster Pack default for On-foot power up
-      if (index == 10) param4 = 17; // Instant Dual Blue Hyper Lasers default for Vehicle power up
+      if (index == 10) param4 = 17; // Dual Blue Hyper Lasers default for Vehicle power up
       break;
     default:
       console.error("Unknown spawn type:", spawnType);
@@ -79,9 +79,6 @@ function addNewSpawn(index, param1 = 0, param2 = 0, param3 = 0, param4 = 0, para
       });
       break;
     case "Weapon Spawn":
-      let defSpawn = 0;
-      if (index == 8) defSpawn = 11; // Booster Pack default for On-foot power up
-      if (index == 10) defSpawn = 17; // Instant Dual Blue Hyper Lasers default for Vehicle power up
       AllSpawnData[index].spawns.push({
         x_pos: param1,
         y_pos: param2,
@@ -246,6 +243,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
     let upArrow = document.createElement("button");
     upArrow.innerHTML += arrowDownwardSVG;
     upArrow.classList.add("rotate180");
+    upArrow.classList.add("AdvancedOnly");
     upArrow.onclick = function() {
       this.blur();
       let temp = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
@@ -259,6 +257,7 @@ function makeOtherBox(haveUpArrow, haveDownArrow, index_SpawnType, index_SpawnNu
   if (!hideArrows && haveDownArrow) {
     let downArrow = document.createElement("button");
     downArrow.innerHTML += arrowDownwardSVG;
+    downArrow.classList.add("AdvancedOnly");
     downArrow.onclick = function() {
       this.blur();
       let temp = AllSpawnData[index_SpawnType].spawns[index_SpawnNumber];
@@ -328,13 +327,13 @@ function makeSelectWeaponIDs(index, spawnID) {
   const allKnownIDs = ["Homing Launcher", "Grenade", "Sensor Bomb", "Sniper", "Machine Gun", // index: 0 - 4
                       "Missile-Launcher", "Predator Rocket", "Gatling Gun", "Demon Sniper", "Fireburst Pod", // index: 5 - 9
                       "Reversal Weapon", "Booster Pack", "Barrier", "Stealth Suit", "Green Health pack", // index: 10 - 14
-                      "Silver Health pack", "Gold Health pack", "Instant Dual Hyper Lasers", "Smart Bombs", "Cluster Bombs", // index: 15 - 19
+                      "Silver Health pack", "Gold Health pack", "Dual Hyper Lasers", "Smart Bombs", "Cluster Bombs", // index: 15 - 19
                       "Silver Ring", "Gold Ring", "Silver Star", "S-Flag Pilot Sized (unloaded in Vs. Mode)", "S-Flag Arwing Sized (unloaded in Vs. Mode)", // index: 20 - 24
                       "One Up Pilot Sized (unloaded in Vs. Mode)", "One Up Arwing Sized (unloaded in Vs. Mode)", "Laser Upgrade", "Silver ring no “supplies”", // index: 25 - 28
                       "Random Weapon 1 (Homing and Missile Launcher, Sniper, Machine Gun, Sensor Bomb, Grenade)", // index: 29
                       "Random Weapon 2 (Gatling Gun, Demon Sniper, Fireburst Pod, Reversal Weapon, Predator Rocket)", // index: 30
                       "Random PowerUp (Booster Pack, All Health Packs, Barrier, Stealth Suit)", // index: 31
-                      "Random Vehicle PowerUp (Instant Dual Hyper Lasers, both bombs, both rings, and silver star)"]; // index: 32
+                      "Random Vehicle PowerUp (Dual Hyper Lasers, both bombs, both rings, and silver star)"]; // index: 32
   const expectedOnFootWeapon = (index == 6);
   const expectedOnFootPowerUp = (index == 8);
   const expectedVehiclePowerUp = (index == 10);
