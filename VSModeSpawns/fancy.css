@@ -177,7 +177,7 @@ summary {
     text-align: center;
 }
 .gridOfSpawnInfoGeneric p { margin: 0; }
-.gridOfSpawnInfoGeneric > *, #ThreeJSCurrentSpawnInfo_Grid > * {
+.gridOfSpawnInfoGeneric > *, .ThreeJSCurrentSpawnInfo_grids > * {
     display: flex;
     flex-direction: column;
     border-bottom: var(--table-border-color) 1px solid;
@@ -386,7 +386,7 @@ summary {
 #ThreeJsDisplay .ThreeJSHud p {
     margin: 0
 }
-#ThreeJsDisplay .ThreeJSHud:nth-child(1) { /* Middle, loading threejs text */
+#ThreeJsDisplay .ThreeJSHud:nth-child(1) { /* Top Middle, loading threejs text */
     text-align: center;
     top: 50%;
     left: 50%;
@@ -399,6 +399,7 @@ summary {
     font-size: 18px;
 }
 #CameraSensitivity { width: 80px; }
+#ThreeJSKeysGrid_checkbox { margin-bottom: 20px; }
 #ThreeJsDisplay .ThreeJSHud:nth-child(4) { /* Top Middle */
     text-align: center;
     top: 0;
@@ -463,6 +464,15 @@ summary {
 .ThreeJSKey p, .ThreeJSKey input {
     margin: 0;
 }
+#ThreeJsDisplay .ThreeJSKey button svg {
+    width: 25px;
+    height: 20px;
+    fill: var(--font-color-invert);
+}
+#ThreeJsDisplay .ThreeJSKey label {
+    display: flex;
+    align-items: center;
+}
 .ThreeJSIconOutline {
     filter:
         drop-shadow(1px 0 0 black)
@@ -485,23 +495,31 @@ summary {
     clip-path: circle(50% at 50% 50%);
 }
 
-#ThreeJSCurrentSpawnInfo > p {
+#ThreeJSCurrentSpawnInfo > p, #ThreeJSCurrentSpawnInfo_Limit > p {
     font-size: 19px;
+}
+#ThreeJSCurrentSpawnInfo_Limit {
+    margin-bottom: 15px;
+    width: max-content;
+    margin-left: auto;
 }
 #ThreeJSCurrentSpawnInfo_DeleteButton {
     background-color: var(--red-button);
     margin-top: 10px;
 }
-#ThreeJSCurrentSpawnInfo_Grid {
+.ThreeJSCurrentSpawnInfo_grids {
     display: grid;
     grid-template-columns: max-content 1fr;
 }
-#ThreeJSCurrentSpawnInfo_Grid input, #ThreeJSCurrentSpawnInfo_Grid select {
+.ThreeJSCurrentSpawnInfo_grids input, .ThreeJSCurrentSpawnInfo_grids select {
     width: 200px;
     font-size: 18px;
 }
-#ThreeJSCurrentSpawnInfo_Grid > *:nth-child(-n+2) { border-top: var(--table-border-color) 1px solid; }
-#ThreeJSCurrentSpawnInfo_Grid > *:nth-child(2n+1) { border-left: var(--table-border-color) 1px solid; }
+#ThreeJSCurrentSpawnInfo_Limit input {
+    width: 60px;
+}
+.ThreeJSCurrentSpawnInfo_grids > *:nth-child(-n+2) { border-top: var(--table-border-color) 1px solid; }
+.ThreeJSCurrentSpawnInfo_grids > *:nth-child(2n+1) { border-left: var(--table-border-color) 1px solid; }
 
 /* --------------- File Preview Section ---------- */
 

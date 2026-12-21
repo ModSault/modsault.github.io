@@ -224,8 +224,13 @@
           <div class="ThreeJSOnly ThreeJSHud" id="LookingAtThreeJSText"></div>
           <div class="ThreeJSOnly ThreeJSHud"></div> <!-- Reticle -->
           <div class="ThreeJSOnly ThreeJSHud" id="ThreeJSCurrentSpawnInfo" style="display: none;"> <!-- Clicked On Spawn Info -->
-            <p></p>
-            <div id="ThreeJSCurrentSpawnInfo_Grid"></div>
+            <div id="ThreeJSCurrentSpawnInfo_Limit" style="display: none;">
+              <p>Spawn Limit</p>
+              <div id="ThreeJSCurrentSpawnInfo_Limit_Grid" class="ThreeJSCurrentSpawnInfo_grids"></div>
+            </div>
+            
+            <p id="ThreeJSCurrentSpawnInfo_Name"></p>
+            <div id="ThreeJSCurrentSpawnInfo_Grid" class="ThreeJSCurrentSpawnInfo_grids"></div>
             <button id="ThreeJSCurrentSpawnInfo_DeleteButton" ondblclick="deleteSelectedSpawn()">Delete Spawn (double click)</button>
           </div> 
         </div>
@@ -233,7 +238,7 @@
 
       <br>
       <div class="box">
-        <h2>Additional Codes and Information</h2>
+        <h2>Additional Gecko Codes and Information</h2>
         <script>makeGameModeSelector(updateGeckoCodes);</script>
 
         <h3>More than 4 Vehicles at Once [ModSault]</h3>

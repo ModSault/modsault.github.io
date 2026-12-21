@@ -30,7 +30,7 @@ const SpawnVisuals = [
   { render: false },
   { render: true, color: 0x00FF00, scale: [1.5, 1, 1.5] }, // On-foot Power up
   { render: false },
-  { render: true, color: 0x0000FF, scale: [5, 1, 5] }, // Vehicle Power up
+  { render: true, color: 0x0000FF, scale: [5, 4, 5] }, // Vehicle Power up
   { render: true, color: 0xFFFF00, scale: [1, 0.5, 1] }, // Crown Spawn
   { render: true, color: 0x202020, scale: [2, 2, 2] }, // Custom Spawn
 ]
@@ -133,6 +133,7 @@ function makeThreeJSWindow() {
           arrowsIndex[0] = -1;
           arrowsIndex[1] = -1;
           clearArrows();
+          updateBottomRight3DView();
         }
         return;
       }
@@ -150,6 +151,7 @@ function makeThreeJSWindow() {
     let isDragging = false;
     let direction = "w";
     let initialDistanceOfClick = -1;
+    let previousDistanceOfClick = -1;
 
     const determinePositionOfClick = function(e) {
       const pointer = new THREE.Vector2();
@@ -209,12 +211,13 @@ function makeThreeJSWindow() {
       direction = name.split("_")[2]; // x, y, z
       isDragging = true;
       initialDistanceOfClick = determinePositionOfClick(e);
+      previousDistanceOfClick = determinePositionOfClick(e);
 
       e.stopImmediatePropagation();
     }, true);
 
-    renderer.domElement.addEventListener('mouseup', (e) => {
-      if (isDragging) {
+    document.addEventListener('mouseup', (e) => {
+      if (isDragging && arrowsIndex[0] != -1) {
         const deltaPosition = determinePositionOfClick(e) - initialDistanceOfClick;
         const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
         const position = {
@@ -231,23 +234,21 @@ function makeThreeJSWindow() {
       isDragging = false;
     });
 
-    renderer.domElement.addEventListener('mousemove', (e) => {
-      if (isDragging) {
-        const deltaPosition = determinePositionOfClick(e) - initialDistanceOfClick;
-
-        const spawnData = AllSpawnData[arrowsIndex[0]].spawns[arrowsIndex[1]];
-        const position = new THREE.Vector3(
-          spawnData.x_pos + (direction == "x" ? deltaPosition : 0),
-          spawnData.y_pos + (direction == "y" ? deltaPosition : 0),
-          spawnData.z_pos + (direction == "z" ? deltaPosition : 0)
-        );
+    document.addEventListener('mousemove', (e) => {
+      if (isDragging && arrowsIndex[0] != -1) {
+        const deltaPosition = determinePositionOfClick(e) - previousDistanceOfClick;
 
         const nameStart = `${arrowsIndex[0]}_${arrowsIndex[1]}`;
         const names = [ '', '_x', '_y', '_z' ];
         for (const cur of names) {
           const obj = scene.getObjectByName(`${nameStart}${cur}`);
-          obj.position.copy(position);
+          obj.position.copy(new THREE.Vector3(
+            obj.position.x + (direction == "x" ? deltaPosition : 0),
+            obj.position.y + (direction == "y" ? deltaPosition : 0),
+            obj.position.z + (direction == "z" ? deltaPosition : 0)
+          ));
         }
+        previousDistanceOfClick = determinePositionOfClick(e);
         forceRedoLookingAt = true;
       }
     });
@@ -433,9 +434,32 @@ function updateBottomRight3DView() {
     return;
   }
 
+  const parentContainer_Limit = document.getElementById("ThreeJSCurrentSpawnInfo_Limit");
+  parentContainer_Limit.style.display = "none";
+  if (arrowsIndex[0] > 1 && AllSpawnData[arrowsIndex[0]-1].name.includes("Limit")) {
+    parentContainer_Limit.style.display = "";
+
+    const LimitData = AllSpawnData[arrowsIndex[0]-1].spawns;
+    const frag = document.createDocumentFragment();
+    frag.appendChild(DOM_addAny("p", { "innerText": "# Players" }));
+    frag.appendChild(DOM_addAny("p", { "innerText": "Max Spawns" }));
+    for (let i = 0; i < LimitData.length; i++) {
+      let className = "";
+      if (i == 0) className = "AdvancedOnly";
+
+      frag.appendChild(DOM_addAny("p", { "innerText": `${i+1}`, className }));
+
+      const divForAmt = document.createElement("div");
+      divForAmt.appendChild(makeFixedNumInput(LimitData[i].val, 0, 255, 1, arrowsIndex[0]-1, i, "val"));
+      divForAmt.className = className;
+      frag.appendChild(divForAmt);
+    }
+    document.getElementById("ThreeJSCurrentSpawnInfo_Limit_Grid").replaceChildren(frag);
+  }
+
   const spawnData = AllSpawnData[arrowsIndex[0]];
   parentContainer.style.display = "";
-  parentContainer.getElementsByTagName("p")[0].innerText = `${spawnData.name}: ${parseInt(arrowsIndex[1])+1}`;
+  document.getElementById("ThreeJSCurrentSpawnInfo_Name").innerText = `${spawnData.name}: ${parseInt(arrowsIndex[1])+1}`;
 
   const grid = document.getElementById("ThreeJSCurrentSpawnInfo_Grid");
   const frag = document.createDocumentFragment();
@@ -592,7 +616,7 @@ function makeAxisArrowAppear() {
 
 // ------------------ Make Shapes ----------------------
 
-function makeCylinder(name, meshColor, x, y, z, scale) {
+function makeCylinder(name, meshColor, x, y, z, scale, spawnIndex) {
   // Create the cylinder
   const geometry = new THREE.CylinderGeometry(1, 1, 1, 16);
   const material = new THREE.MeshStandardMaterial({ color: meshColor });
@@ -604,15 +628,52 @@ function makeCylinder(name, meshColor, x, y, z, scale) {
   // Add an always-visible outline
   const edges = new THREE.EdgesGeometry(geometry);
   const lineMaterial = new THREE.LineBasicMaterial({ 
-      color: meshColor,
-      linewidth: 1,
-      depthTest: !document.getElementById("ShowSpawnsThroughWallsCheckbox").checked,
-      transparent: true
+    color: meshColor,
+    linewidth: 1,
+    depthTest: !document.getElementById("ShowSpawnsThroughWallsCheckbox").checked,
+    transparent: true
   });
   const outline = new THREE.LineSegments(edges, lineMaterial);
   outline.position.copy(cylinder.position);
   outline.scale.copy(cylinder.scale);
   outline.renderOrder = 999;
+
+  // show dotted axis to floor if this spawn spawns on the floor (crown and pilot pickups)
+  if (([6, 8, 11]).includes(spawnIndex)) {
+    // place on position "y" and not halfway inside
+    const box = new THREE.Box3().setFromObject(cylinder);
+    cylinder.position.y += y - box.min.y;
+    outline.position.copy(cylinder.position);
+
+    // make dotted lines
+    const raycastPosition = new THREE.Vector3(x, y, z);
+    const direction = new THREE.Vector3(0, -1, 0);
+    const raycaster = new THREE.Raycaster(raycastPosition, direction);
+    let hits = [];
+    if (currentMap)
+      hits = raycaster.intersectObject(currentMap, true);
+
+    const dotted_points = [
+      new THREE.Vector3(x, y ,z),
+      (hits.length == 0) ? new THREE.Vector3(x, 0 ,z) : hits[0].point.clone()
+    ];
+    const dotted_geometry = new THREE.BufferGeometry().setFromPoints(dotted_points);
+
+    const dotted_material = new THREE.LineDashedMaterial({
+      color: meshColor,
+      scale: 2,
+      dashSize: 4,
+      gapSize: 4,
+    });
+
+    const dotted_line = new THREE.Line(dotted_geometry, dotted_material);
+    dotted_line.computeLineDistances();
+
+    scene.add(cylinder);
+    scene.add(outline);
+    scene.add(dotted_line);
+    return [ cylinder, outline, dotted_line ];
+  }
 
   scene.add(cylinder);
   scene.add(outline);
@@ -646,6 +707,10 @@ function makeArrow(name, meshColor, x, y, z, angle, scale) {
   arrowMesh.position.set(x, y, z);
   arrowMesh.rotation.z = (angle + 90) * Math.PI / 180;
 
+  // place on position "y" and not halfway inside
+  const box = new THREE.Box3().setFromObject(arrowMesh);
+  arrowMesh.position.y += y - box.min.y;
+
   const edges = new THREE.EdgesGeometry(geometry);
   const outlineMaterial = new THREE.LineBasicMaterial({
     color: meshColor,
@@ -674,13 +739,13 @@ function makeAllShapesFromScratch() {
   AllObjectsToLookAt = [];
 
   for (let i = 0; i < AllSpawnData.length; i++) {
-    if (!SpawnVisuals[i].render) continue; // Don't make shape for spawn limits
+    const data = SpawnVisuals[i];
+    if (!data) continue;
+    
+    const { render, color, scale } = data;
+    if (!render) continue; // Don't make shape for spawn limits
 
     for (let j = 0; j < AllSpawnData[i].spawns.length; j++) {
-      const data = SpawnVisuals[i];
-      if (!data) continue;
-      const { _render, color, scale } = data;
-
       switch (i) {
         case 0:
         case 1:
@@ -692,10 +757,12 @@ function makeAllShapesFromScratch() {
           AllObjectsToLookAt.push(objects[0]);
           break;
         } default: {
-          const objects = makeCylinder(`${i}_${j}`, color, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, scale);
+          const objects = makeCylinder(`${i}_${j}`, color, AllSpawnData[i].spawns[j].x_pos, AllSpawnData[i].spawns[j].y_pos, AllSpawnData[i].spawns[j].z_pos, scale, i);
           AllSpawnedObjects.push(objects[0]);
           AllSpawnedObjects.push(objects[1]);
           AllObjectsToLookAt.push(objects[0]);
+          if (objects.length == 3) // dotted line
+            AllSpawnedObjects.push(objects[2]);
           break;
         }
       }
@@ -741,12 +808,6 @@ function showAllKeysIn3DViewer() {
     if (leftSideIcon)
       leftSideIcon.style.background = iconColor;
 
-
-    divParent.appendChild(DOM_addAny("label", {
-      "htmlFor": key,
-      "innerText": spawn.name
-    }));
-
     const colorChangeHandler = function(e) {
       SpawnVisuals[i].color = parseInt(e.target.value.replaceAll("#",""), 16)
       icon.style.background = e.target.value;
@@ -758,6 +819,22 @@ function showAllKeysIn3DViewer() {
       "id": `${key}_color`,
       "value": `#${SpawnVisuals[i].color.toString(16).padStart(6, '0')}`,
       "onchange": (e) => { colorChangeHandler(e); }
+    }));
+
+    divParent.appendChild(DOM_addAny("button", {
+      "innerHTML": LocationAdd,
+      "title": "Quick Add (Camera Position)",
+      "onclick": (e) => { quickAdd(i); }
+    }));
+    divParent.appendChild(DOM_addAny("button", {
+      "innerHTML": CameraAdd,
+      "title": "Quick Add (Looking At)",
+      "onclick": (e) => { quickAdd_LookingAt(i); }
+    }));
+
+    divParent.appendChild(DOM_addAny("label", {
+      "htmlFor": key,
+      "innerText": spawn.name
     }));
 
     frag.appendChild(divParent);
@@ -791,6 +868,7 @@ async function ChangeMapLoadedFile(file) {
     document.getElementById("LoadingMapText").innerText = "";
   }
   isLoadingMap = false;
+  makeAllShapesFromScratch();
 }
 
 /* -------------------- Other ------------------- */
