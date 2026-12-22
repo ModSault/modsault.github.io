@@ -44,15 +44,32 @@ function ensureSpawnVisualsIsCorrectSize() {
     });
   }
 }
-function toggleRenderIndex(index, checked) {
+function toggleRenderIndex(index, checked, isShiftPressed = false) {
   SpawnVisuals[index].render = checked;
+  if (isShiftPressed) {
+    SpawnVisuals.forEach((visual) => {
+      if (visual.color)
+        visual.render = checked;
+    });
+  }
+
+  // Update 3D view shapes (remove dragging arrows if on a hidden element now)
+  if (arrowsIndex[0] != -1 && SpawnVisuals[arrowsIndex[0]].render == false) {
+    arrowsIndex[0] = -1;
+    arrowsIndex[1] = -1;
+  }
   makeAllShapesFromScratch();
 
-  // update on screen info for rendering
-  const strHelp = index.toString(10).padStart(2, "0");
-  document.getElementById(`3DKey_LeftSide_Open_${strHelp}`).style.display = checked ? "" : "none";
-  document.getElementById(`3DKey_LeftSide_Crossed_${strHelp}`).style.display = !checked ? "" : "none";
-  document.getElementById(`3DKey_${strHelp}`).checked = checked;
+  // update all on screen info for whats shown in 3D view and not in 3D view
+  for (let i = 0; i < AllSpawnData.length; i++) {
+    if (!SpawnVisuals[i].color) continue;
+
+    const strHelp = i.toString(10).padStart(2, "0");
+    const show = SpawnVisuals[i].render;
+    document.getElementById(`3DKey_LeftSide_Open_${strHelp}`).style.display = show ? "" : "none";
+    document.getElementById(`3DKey_LeftSide_Crossed_${strHelp}`).style.display = !show ? "" : "none";
+    document.getElementById(`3DKey_${strHelp}`).checked = show;
+  }
 }
 
 var currentMap = null;
@@ -236,20 +253,26 @@ function makeThreeJSWindow() {
 
     document.addEventListener('mousemove', (e) => {
       if (isDragging && arrowsIndex[0] != -1) {
-        const deltaPosition = determinePositionOfClick(e) - previousDistanceOfClick;
+        // try catch here to prevent infinite error loops that would 
+        try {
+          camera.updateMatrixWorld();
+          const deltaPosition = determinePositionOfClick(e) - previousDistanceOfClick;
 
-        const nameStart = `${arrowsIndex[0]}_${arrowsIndex[1]}`;
-        const names = [ '', '_x', '_y', '_z' ];
-        for (const cur of names) {
-          const obj = scene.getObjectByName(`${nameStart}${cur}`);
-          obj.position.copy(new THREE.Vector3(
-            obj.position.x + (direction == "x" ? deltaPosition : 0),
-            obj.position.y + (direction == "y" ? deltaPosition : 0),
-            obj.position.z + (direction == "z" ? deltaPosition : 0)
-          ));
+          const nameStart = `${arrowsIndex[0]}_${arrowsIndex[1]}`;
+          const names = [ '', '_x', '_y', '_z' ];
+          for (const cur of names) {
+            const obj = scene.getObjectByName(`${nameStart}${cur}`);
+            obj.position.copy(new THREE.Vector3(
+              obj.position.x + (direction == "x" ? deltaPosition : 0),
+              obj.position.y + (direction == "y" ? deltaPosition : 0),
+              obj.position.z + (direction == "z" ? deltaPosition : 0)
+            ));
+          }
+          previousDistanceOfClick = determinePositionOfClick(e);
+          forceRedoLookingAt = true;
+        } catch (e) {
+          console.error(`Mouse Move Error: ${e}`);
         }
-        previousDistanceOfClick = determinePositionOfClick(e);
-        forceRedoLookingAt = true;
       }
     });
   }
@@ -646,7 +669,7 @@ function makeCylinder(name, meshColor, x, y, z, scale, spawnIndex) {
     outline.position.copy(cylinder.position);
 
     // make dotted lines
-    const raycastPosition = new THREE.Vector3(x, y, z);
+    const raycastPosition = new THREE.Vector3(x, y + 0.40, z); // 0.40 is a guess on how leeway a spawn can be in the ground
     const direction = new THREE.Vector3(0, -1, 0);
     const raycaster = new THREE.Raycaster(raycastPosition, direction);
     let hits = [];
@@ -655,7 +678,7 @@ function makeCylinder(name, meshColor, x, y, z, scale, spawnIndex) {
 
     const dotted_points = [
       new THREE.Vector3(x, y ,z),
-      (hits.length == 0) ? new THREE.Vector3(x, 0 ,z) : hits[0].point.clone()
+      (hits.length == 0) ? new THREE.Vector3(x, 0, z) : hits[0].point.clone()
     ];
     const dotted_geometry = new THREE.BufferGeometry().setFromPoints(dotted_points);
 
@@ -669,10 +692,19 @@ function makeCylinder(name, meshColor, x, y, z, scale, spawnIndex) {
     const dotted_line = new THREE.Line(dotted_geometry, dotted_material);
     dotted_line.computeLineDistances();
 
+    // make outline of where it'll actually be
+    const circle_outline_geometry = new THREE.CircleGeometry( 0.75, 32 );
+    const circle_outline_material = new THREE.MeshBasicMaterial( { color: meshColor } );
+    const circle_outline = new THREE.Mesh( circle_outline_geometry, circle_outline_material );
+    circle_outline.position.copy((hits.length == 0) ? new THREE.Vector3(x, 0, z) : hits[0].point.clone());
+    circle_outline.position.y += 0.02; // prevent flashing when inside of other object
+    circle_outline.rotation.x = -Math.PI / 2; // face upward
+
     scene.add(cylinder);
     scene.add(outline);
     scene.add(dotted_line);
-    return [ cylinder, outline, dotted_line ];
+    scene.add(circle_outline);
+    return [ cylinder, outline, dotted_line, circle_outline ];
   }
 
   scene.add(cylinder);
@@ -761,8 +793,10 @@ function makeAllShapesFromScratch() {
           AllSpawnedObjects.push(objects[0]);
           AllSpawnedObjects.push(objects[1]);
           AllObjectsToLookAt.push(objects[0]);
-          if (objects.length == 3) // dotted line
+          if (objects.length >= 3) // dotted line
             AllSpawnedObjects.push(objects[2]);
+          if (objects.length >= 4) // circle of actual spawn location
+            AllSpawnedObjects.push(objects[3]);
           break;
         }
       }
@@ -791,7 +825,7 @@ function showAllKeysIn3DViewer() {
       "type": "checkbox",
       "id": key,
       "name": key,
-      "onchange": (e) => { toggleRenderIndex(i, e.target.checked); },
+      "onclick": (e) => { toggleRenderIndex(i, e.target.checked, e.shiftKey); },
       "checked": SpawnVisuals[i].render
     }));
 

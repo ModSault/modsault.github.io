@@ -331,6 +331,7 @@ summary {
   color: var(--error-text-color);
 }
 #MapSelector {
+    margin-top: 5px;
     font-size: 18px;
     width: 500px;
     height: 30px;

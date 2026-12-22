@@ -418,13 +418,13 @@ function MakeDetailForASpawn(index) {
   //    Make Element Visible (3d view)
   allSVGs[0].classList.add("ThreeJSOnly");
   allSVGs[0].addEventListener('click', (e) => {
-    toggleRenderIndex(index, true);
+    toggleRenderIndex(index, true, e.shiftKey);
   });
   allSVGs[0].id = `3DKey_LeftSide_Crossed_${index.toString(10).padStart(2, "0")}`;
   //    Make Element invisible (3d view)
   allSVGs[1].classList.add("ThreeJSOnly");
   allSVGs[1].addEventListener('click', (e) => {
-    toggleRenderIndex(index, false);
+    toggleRenderIndex(index, false, e.shiftKey);
   });
   allSVGs[1].id = `3DKey_LeftSide_Open_${index.toString(10).padStart(2, "0")}`;
   //    Hide proper eye
@@ -1365,6 +1365,16 @@ function recalculateFileContents() {
     }
     if (spawnData.spawns.length == 0) {
       errors.push(`${spawnData.name}: There are no spawns for this. Expect strange game behavior.`);
+    }
+    if (spawnData.type == "Player Spawn" && spawnData.spawns.length < 4) {
+      errors.push(`${spawnData.name}: There are less than 4 spawns (${spawnData.spawns.length}). Expect strange spawns in game.`);
+    }
+
+    for (let j = 0; j < spawnData.spawns.length; j++) {
+      const cur = spawnData.spawns[j];
+      if (spawnData.type == "Spawn Limit" && cur.val > 127) {
+        warnings.push(`${spawnData.name}: This spawn limit for a ${j+1} player game is ${cur.val}. Because its larger than 127 it may not act as you think and instead act like a spawn limit of 0.`);
+      }
     }
   }
 
