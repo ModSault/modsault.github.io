@@ -1,0 +1,1 @@
+I do use https://github.com/tdewolff/minify version 2.25.0 to minify everything for deployment to GitHub Pages. This doesn't need a submodule but I do want to give credit since I use it. So here it is.

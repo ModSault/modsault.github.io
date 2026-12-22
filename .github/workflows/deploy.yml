@@ -1,0 +1,62 @@
+name: Minify and deploy to Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Delete Unneeded Files
+        shell: bash
+        run: rm -rf .github .vscode
+
+      - name: Download Minify
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/minify"
+          curl -fsSL https://github.com/tdewolff/minify/releases/download/v2.25.0/minify_linux_amd64.tar.gz | tar -xz -C "$RUNNER_TEMP/minify"
+
+      - name: Minify Site
+        shell: bash
+        run: |
+          excludes=()
+          if [ -f .gitmodules ]; then
+            while read -r _ path; do
+              regex=$(printf '%s' "$path" | sed 's/[].[^$*+?(){}|\\]/\\&/g')
+              excludes+=(--exclude "~(^|/)$regex(/|\$)")
+            done < <(git config -f .gitmodules --get-regexp '\.path$')
+          fi
+
+          "$RUNNER_TEMP/minify/minify" -r -i "${excludes[@]}" -- .
+
+      - name: Remove Minify
+        run: rm -rf "$RUNNER_TEMP/minify"
+
+      - name: Verify Submodules Unchanged
+        run: git submodule foreach --recursive 'git diff --exit-code'
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+
+      - uses: actions/deploy-pages@v5
+        id: deployment
